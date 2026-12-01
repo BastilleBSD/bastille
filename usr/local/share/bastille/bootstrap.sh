@@ -608,23 +608,25 @@ bootstrap_image() {
             fi
         done
 
-        info 1 "\nPulling image: ${IMAGE}..."
+        info 1 "\nPulling image: ${IMAGE}"
 
-        if ! buildah --root "${bastille_cachedir}/images" pull --policy=newer --os="${OCI_OS}" "${IMAGE}"; then
+        if ! buildah --root "${bastille_cachedir}/images" pull --policy=ifnewer --os="${OCI_OS}" "${IMAGE}"; then
             error_notify "[ERROR]: Failed to pull image: ${IMAGE}"
+            ERRORS=$((ERRORS + 1))
             return 1
         fi
 
         local container="$(buildah --root "${bastille_cachedir}/images" from "${IMAGE}")"
         if [ -z "${container}" ]; then
             error_notify "[ERROR]: Failed to load image: ${IMAGE}"
+            ERRORS=$((ERRORS + 1))
             return 1
         fi
 
         local mount="$(buildah --root "${bastille_cachedir}/images" mount "${container}")"
         if [ -z "${mount}" ] || [ ! -d "${mount}" ]; then
             buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
-            error_notify "[ERROR]: Failed to mount image: ${IMAGE}"
+            ERRORS=$((ERRORS + 1))
             return 1
         fi
 
@@ -634,6 +636,7 @@ bootstrap_image() {
             buildah --root "${bastille_cachedir}/images" umount "${container}" >/dev/null 2>&1
             buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
             error_notify "[ERROR]: Failed to extract image: ${IMAGE}"
+            ERRORS=$((ERRORS + 1))
             return 1
         fi
 
