@@ -638,7 +638,7 @@ bootstrap_image() {
         info 1 "\nReading image config..."
 
         # Extract json config
-        local json="$(buildah --root "${bastille_cachedir}/image" inspect --type image "${IMAGE}")"
+        local json="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}")"
 
         # Set entrypoint
         local entrypoint="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Entrypoint')"
