@@ -52,7 +52,6 @@ usage() {
          --no-boot                  Set boot=off.
          --no-validate              Do not validate the release name.
          --no-ip                    Create jail without an ip (VNET only).
-         --os OS                    Specify an alternative OS type (OCI only).
     -O | --oci                      Create an OCI jail (experimental).
     -P | --passthrough              Enable VNET. INTERFACE is used as-is.
     -p | --priority VALUE           Set priority value.
@@ -108,12 +107,22 @@ validate_release() {
             error_notify "[ERROR]: Release must be bootstrapped first."
             error_exit "See 'bastille bootstrap'."
         fi
+        # Set OS_RELEASE_DEFINITION
+        OS_RELEASE_DEFINITION="osrelease = \"$(${bastille_releasesdir}/${RELEASE}/bin/freebsd-version)\";"
+    elif [ "${PLATFORM_OS}" = "OCI" ]; then
+        IMAGE="${RELEASE}"
+        if ! echo "${IMAGE}" | grep -q ":"; then
+            IMAGE="${IMAGE}:latest"
+        fi
+        if [ -d "${bastille_imagesdir}/${IMAGE}" ]; then
+            error_notify "[ERROR]: Image must be bootstrapped first."
+            error_exit "See 'bastille bootstrap'."
+        fi
+        # Set OS_RELEASE_DEFINITION
+        OS_RELEASE_DEFINITION="osrelease = \"$(${bastille_imagesdir}/${IMAGE}/root/bin/freebsd-version)\";"
     else
         error_exit "[ERROR]: Unable to validate Platform OS."
     fi
-
-    # Set OS_RELEASE_DEFINITION
-    OS_RELEASE_DEFINITION="osrelease = \"$(${bastille_releasesdir}/${RELEASE}/bin/freebsd-version)\";"
 }
 
 define_ips() {
@@ -413,7 +422,6 @@ create_jail() {
     bastille_jail_conf="${bastille_jail}/jail.conf"  ## file
     bastille_jail_log_console="${bastille_logsdir}/${NAME}/console.log"  ## file
     bastille_jail_log_oci="${bastille_logsdir}/${NAME}/oci.log"  ## file
-    bastille_jail_container="${bastille_jail}/container"
     # shellcheck disable=SC2034
     bastille_jail_rc_conf="${bastille_jail_path}/etc/rc.conf" ## file
     # shellcheck disable=SC2034
@@ -503,138 +511,40 @@ create_jail() {
 
         info 1 "\nCreating an ocijail. This may take a while..."
 
-        for dep in buildah jq; do
-            if ! command -v "${dep}" >/dev/null 2>&1; then
-                error_exit "[ERROR]: OCI jails require package: ${dep}"
-            fi
-        done
-
-        ## ${bastille_volumesdir}
-        if [ -z "${bastille_volumesdir}" ]; then
-            bastille_volumesdir="${bastille_prefix}/volumes"
-        fi
-        if [ ! -d "${bastille_volumesdir}" ]; then
-            if checkyesno bastille_zfs_enable; then
-                if [ -n "${bastille_zfs_zpool}" ]; then
-                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_volumesdir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/volumes"
-                fi
-            else
-                mkdir -p "${bastille_volumesdir}"
-            fi
-        fi
-        if [ ! -d "${bastille_cachedir}/oci" ]; then
-            mkdir -p "${bastille_cachedir}/oci"
-        fi
-
-        info 1 "\nPulling image: ${OCI_IMAGE}..."
-
-        if ! buildah --root "${bastille_cachedir}/oci" pull --os="${OCI_OS}" "${OCI_IMAGE}"; then
-            error_exit "[ERROR]: Failed to pull image: ${OCI_IMAGE}"
-        fi
-
-        OCI_CONTAINER="$(buildah --root "${bastille_cachedir}/oci" from "${OCI_IMAGE}")"
-        if [ -z "${OCI_CONTAINER}" ]; then
-            error_exit "[ERROR]: Failed to load image: ${OCI_IMAGE}."
-        fi
-
-        OCI_MOUNT="$(buildah --root "${bastille_cachedir}/oci" mount "${OCI_CONTAINER}")"
-        if [ -z "${OCI_MOUNT}" ] || [ ! -d "${OCI_MOUNT}" ]; then
-            buildah --root "${bastille_cachedir}/oci" rm "${OCI_CONTAINER}" >/dev/null 2>&1
-            error_exit "[ERROR]: Failed to mount container: ${OCI_CONTAINER}."
-        fi
-
-        info 1 "\nExtracting image..."
-        if ! cp -a "${OCI_MOUNT}"/* "${bastille_jail_path}"/; then
-            buildah --root "${bastille_cachedir}/oci" umount "${OCI_CONTAINER}" >/dev/null 2>&1
-            buildah --root "${bastille_cachedir}/oci" rm "${OCI_CONTAINER}" >/dev/null 2>&1
-            error_exit "[ERROR]: Failed to extract image: ${OCI_IMAGE}"
-        fi
-
-        info 1 "\nReading image config..."
-        OCI_JSON="$(buildah --root "${bastille_cachedir}/oci" inspect --type image "${OCI_IMAGE}")"
-        mkdir -p "${bastille_jail_container}"
-
-        OCI_ENTRYPOINT="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.Entrypoint')"
-        if [ "${OCI_ENTRYPOINT}" = "null" ]; then
-            OCI_ENTRYPOINT=""
-        else
-            OCI_ENTRYPOINT="$(printf "%s\n" "${OCI_ENTRYPOINT}" | jq -r 'if type == "array" then join(" ") else .[] end')"
-        fi
-        echo "${OCI_ENTRYPOINT}" > "${bastille_jail_container}/entrypoint"
-        OCI_CMD="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.Cmd')"
-        if [ "${OCI_CMD}" = "null" ]; then
-            OCI_CMD=""
-        else
-            OCI_CMD="$(printf "%s\n" "${OCI_CMD}" | jq -r 'if type == "array" then join(" ") else .[] end')"
-        fi
-        echo "${OCI_CMD}" > "${bastille_jail_container}/cmd"
-        OCI_STOP_SIGNAL="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.StopSignal')"
-        if [ "${OCI_STOP_SIGNAL}" = "null" ]; then
-            OCI_STOP_SIGNAL="SIGTERM"
-        fi
-        echo "${OCI_STOP_SIGNAL}" > "${bastille_jail_container}/stopsignal"
-        OCI_WORKDIR="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.WorkingDir')"
-        if [ "${OCI_WORKDIR}" = "null" ]; then
-            OCI_WORKDIR="/"
-        fi
-        echo "${OCI_WORKDIR}" > "${bastille_jail_container}/workingdir"
-        OCI_ENV="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.Env')"
-        OCI_ENV_FILE="${bastille_jail_container}/env"
-        ENV_FILE="${bastille_jail}/env"
-        : > "${OCI_ENV_FILE}"
-        : > "${ENV_FILE}"
-        if [ "${OCI_ENV}" = "null" ]; then
-            OCI_ENV=""
-        else
-            OCI_ENV="$(printf "%s\n" "${OCI_ENV}" | jq -r '.[]')"
-        fi
-        echo "${OCI_ENV}" > "${bastille_jail_container}/env"
-        OCI_PUID="$(sysrc -f "${bastille_jail_container}/env" -n PUID 2>/dev/null)"
-        OCI_PGID="$(sysrc -f "${bastille_jail_container}/env" -n PGID 2>/dev/null)"
+        oci_env_file="${bastille_jailsdir}/${jail}/env"
+        oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE}/entrypoint")"
+        oci_cmd="$(cat "${bastille_imagesdir}/${IMAGE}/cmd")"
+        oci_stop_signal="$(cat "${bastille_imagesdir}/${IMAGE}/stop_signal")"
+        oci_workingdir="$(cat "${bastille_imagesdir}/${IMAGE}/workingdir")"
+        oci_env="$(cat "${bastille_imagesdir}/${IMAGE}/env")"
+        oci_ports="$(cat "${bastille_imagesdir}/${IMAGE}/ports")"
+        oci_volumes="$(cat "${bastille_imagesdir}/${IMAGE}/volumes")"
+        oci_labels="$(cat "${bastille_imagesdir}/${IMAGE}/labels")"
+        oci_os="$(cat "${bastille_imagesdir}/${IMAGE}/os")"
+        oci_puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE}/env" -n PUID 2>/dev/null)"
+        oci_pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE}/env" -n PGID 2>/dev/null)"
+ 
         if [ -n "${OPT_OCI_ENV}" ]; then
-            if [ -n "${OCI_ENV}" ]; then
-                OCI_ENV="$(printf '%s\n%s' "${OCI_ENV}" "${OPT_OCI_ENV}")"
+            if [ -n "${oci_env}" ]; then
+                oci_env="$(printf '%s\n%s' "${oci_env}" "${OPT_OCI_ENV}")"
             else
-                OCI_ENV="${OPT_OCI_ENV}"
+                oci_env="${OPT_OCI_ENV}"
             fi
         fi
-        if [ -n "${OCI_ENV}" ]; then
-            echo "${OCI_ENV}" | while IFS='=' read -r oci_env_name oci_env_value; do
+        : > "${oci_env_file}"
+        if [ -n "${oci_env}" ]; then
+            echo "${oci_env}" | while IFS='=' read -r oci_env_name oci_env_value; do
                 [ -n "${oci_env_name}" ] || continue
-                echo "export ${oci_env_name}=\"${oci_env_value}\"" >> "${ENV_FILE}"
+                echo "${oci_env_name}=\"${oci_env_value}\"" >> "${oci_env_file}"
             done
         fi
-        OCI_PORTS="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.ExposedPorts')"
-        if [ "${OCI_PORTS}" = "null" ] || [ "${OCI_PORTS}" = "{}" ]; then
-            OCI_PORTS=""
-        else
-            OCI_PORTS="$(printf "%s\n" "${OCI_PORTS}" | jq -r 'keys_unsorted[]')"
-        fi
-        echo "${OCI_PORTS}" > "${bastille_jail_container}/ports"
-        OCI_VOLUMES="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.Volumes')"
-        if [ "${OCI_VOLUMES}" = "null" ] || [ "${OCI_VOLUMES}" = "{}" ]; then
-            OCI_VOLUMES=""
-        else
-            OCI_VOLUMES="$(printf "%s\n" "${OCI_VOLUMES}" | jq -r 'keys_unsorted[]')"
-        fi
-        echo "${OCI_VOLUMES}" > "${bastille_jail_container}/volumes"
-        OCI_LABELS="$(printf '%s' "${OCI_JSON}" | jq -r '.OCIv1.config.Labels')"
-        if [ "${OCI_LABELS}" = "null" ] || [ "${OCI_LABELS}" = "{}" ]; then
-            OCI_LABELS=""
-        else
-            OCI_LABELS="$(printf "%s\n" "${OCI_LABELS}" | jq -r 'to_entries[] | "\(.key)=\(.value)"')"
-        fi
-        echo "${OCI_LABELS}" > "${bastille_jail_container}/labels"
 
-        buildah --root "${bastille_cachedir}/oci" umount "${OCI_CONTAINER}" > /dev/null 2>&1
-        buildah --root "${bastille_cachedir}/oci" rm "${OCI_CONTAINER}" > /dev/null 2>&1
-
-        OCI_EXEC="$(echo "${OCI_ENTRYPOINT} ${OCI_CMD}" | sed -E 's/^ +| +$//g')"
-        if [ -n "${OCI_EXEC}" ]; then
-            EXEC_POSTSTART_DEFINITION="daemon -f -o \"${bastille_jail_log_oci}\" -p \"${bastille_jail}/${NAME}.pid\" env -i sh -c \". \"${ENV_FILE}\"; exec jexec -d \"${OCI_WORKDIR}\" \"${NAME}\" sh -c \\\'${OCI_EXEC}\\\'\""
-            EXEC_PRESTOP_DEFINITION="kill -${OCI_STOP_SIGNAL} \"\$\(cat "${bastille_jail}/${NAME}.pid"\)\" || true"
+        oci_exec="$(echo "${oci_entrypoint} ${oci_cmd}" | sed -E 's/^ +| +$//g')"
+        if [ -n "${oci_exec}" ]; then
+            EXEC_POSTSTART_DEFINITION="daemon -f -o \"${bastille_jail_log_oci}\" -p \"${bastille_jail}/${NAME}.pid\" env -i sh -c \"set -a; . \"${oci_env_file}\"; exec jexec -d \"${oci_workingdir}\" \"${NAME}\" sh -c \\\'${oci_exec}\\\'\""
+            EXEC_PRESTOP_DEFINITION="kill -${oci_stop_signal} \"\$\(cat "${bastille_jail}/${NAME}.pid"\)\" || true"
         fi
-        if [ "${OCI_OS}" = "freebsd" ]; then
+        if [ "${oci_os}" = "freebsd" ]; then
             EXEC_START_DEFINITION="/bin/sh /etc/rc"
             EXEC_STOP_DEFINITION="/bin/sh /etc/rc.shutdown"
         else
@@ -642,7 +552,10 @@ create_jail() {
             EXEC_STOP_DEFINITION=""
         fi
 
+        # Configure volume mounts
         : > "${bastille_jail_fstab}"
+        echo "${bastille_imagesdir}/${IMAGE}/root ${bastille_jailsdir}/root nullfs ro 0 0" >> "${bastille_jail_fstab}"
+    
         if [ -n "${OPT_OCI_VOLUMES}" ]; then
             echo "${OPT_OCI_VOLUMES}" | while read -r host_path jail_path; do
                 host_path_full="$(realpath "${host_path}")"
@@ -650,24 +563,24 @@ create_jail() {
                 mkdir -p "${host_path_full}"
                 mkdir -p "${jail_path_full}"
                 echo "${host_path_full} ${jail_path_full} nullfs rw 0 0" >> "${bastille_jail_fstab}"
-                if [ -n "${OCI_PUID}" ] && [ -n "${OCI_PGID}" ]; then
+                if [ -n "${oci_puid}" ] && [ -n "${oci_pgid}" ]; then
                     if ! echo "${host_path}" | grep -Eoq '^/$'; then
-                        chown -R "${OCI_PUID}:${OCI_PGID}" "${host_path}"
+                        chown -R "${oci_puid}:${oci_pgid}" "${host_path}"
                     fi
                 fi
             done
-        elif [ -n "${OCI_VOLUMES}" ]; then
-            OCI_DATA_PATH="${bastille_volumesdir}/${NAME}"
-            echo "${OCI_VOLUMES}" | while read -r oci_volume_path; do
+        elif [ -n "${oci_volumes}" ]; then
+            oci_data_path="${bastille_volumesdir}/${NAME}"
+            echo "${oci_volumes}" | while read -r oci_volume_path; do
                 [ -n "${oci_volume_path}" ] || continue
                 oci_volume_name="$(echo "${oci_volume_path}" | sed 's|//|/|g')"
-                oci_volume_host="$(echo ${OCI_DATA_PATH}${oci_volume_name} | sed 's|//|/|g')"
+                oci_volume_host="$(echo ${oci_data_path}${oci_volume_name} | sed 's|//|/|g')"
                 mkdir -p "${oci_volume_host}"
                 mkdir -p "${bastille_jail_path}${oci_volume_path}"
                 echo "${oci_volume_host} ${bastille_jail_path}${oci_volume_path} nullfs rw 0 0" >> "${bastille_jail_fstab}"
-                if [ -n "${OCI_PUID}" ] && [ -n "${OCI_PGID}" ]; then
+                if [ -n "${oci_puid}" ] && [ -n "${oci_pgid}" ]; then
                     if ! echo "${oci_volume_host}" | grep -Eoq '^/$'; then
-                        chown -R "${OCI_PUID}:${OCI_PGID}" "${oci_volume_host}"
+                        chown -R "${oci_puid}:${oci_pgid}" "${oci_volume_host}"
                     fi
                 fi
             done
@@ -854,7 +767,7 @@ create_jail() {
         generate_linux_jail_conf
     elif [ "${OCI_JAIL}" -eq 1 ]; then
         generate_oci_jail_conf
-        properties="$(grep -o 'org.freebsd.jail.*' "${bastille_jail_container}/labels" | sed 's/org.freebsd.jail.//g' | awk -F"=" '{print $1}')"
+        properties="$(grep -o 'org.freebsd.jail.*' "${bastille_imagesdir}/${IMAGE}/labels" | sed 's/org.freebsd.jail.//g' | awk -F"=" '{print $1}')"
 		for prop in ${properties}; do
             bastille -q config "${NAME}" set "${prop}"
 		done
@@ -1053,7 +966,6 @@ OPT_GATEWAY=""
 OPT_MAC_TYPE=""
 OPT_NAMESERVER=""
 OPT_TAGS=""
-OCI_OS="freebsd"
 OPT_OCI_ENV=""
 OPT_OCI_VOLUMES=""
 while [ $# -gt 0 ]; do
@@ -1131,10 +1043,6 @@ while [ $# -gt 0 ]; do
         --no-validate|no-validate)
             VALIDATE_RELEASE=0
             shift
-            ;;
-        --os)
-            OPT_OCI_OS="${2}"
-            shift 2
             ;;
         -O|--oci)
             OCI_JAIL=1
@@ -1402,13 +1310,12 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
                 validate_release
                 ;;
             *ghcr.io*|*docker.io*)
-                if [ -n "${OPT_OCI_OS}" ]; then
-                    OCI_OS="${OPT_OCI_OS}"
-                fi
-                OCI_IMAGE="${RELEASE}"
+                PLATFORM_OS="OCI"
+                NAME_VERIFY="${RELEASE}"
+                validate_release
                 ;;
             *)
-                error_notify "Unknown release: ${RELEASE}"
+                error_notify "[ERROR]: Unknown release: ${RELEASE}"
                 usage
                 ;;
         esac
