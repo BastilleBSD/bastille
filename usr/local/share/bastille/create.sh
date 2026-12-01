@@ -116,7 +116,7 @@ validate_release() {
         fi
         IMAGE_DIR="$(echo ${IMAGE} | sed 's%\/%_%g')"
 
-        if [ -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+        if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
             error_notify "[ERROR]: Image must be bootstrapped first."
             error_exit "See 'bastille bootstrap'."
         fi
