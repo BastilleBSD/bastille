@@ -513,7 +513,7 @@ create_jail() {
 
         info 1 "\nCreating an ocijail. This may take a while..."
 
-        oci_env_file="${bastille_jailsdir}/${jail}/env"
+        oci_env_file="${bastille_jailsdir}/${NAME}/env"
         oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint")"
         oci_cmd="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/cmd")"
         oci_stop_signal="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/stop_signal")"
@@ -769,7 +769,7 @@ create_jail() {
         generate_linux_jail_conf
     elif [ "${OCI_JAIL}" -eq 1 ]; then
         generate_oci_jail_conf
-        properties="$(grep -o 'org.freebsd.jail.*' "${bastille_imagesdir}/${IMAGE}/labels" | sed 's/org.freebsd.jail.//g' | awk -F"=" '{print $1}')"
+        properties="$(grep -o 'org.freebsd.jail.*' "${bastille_imagesdir}/${IMAGE_DIR}/labels" | sed 's/org.freebsd.jail.//g' | awk -F"=" '{print $1}')"
 		for prop in ${properties}; do
             bastille -q config "${NAME}" set "${prop}"
 		done
@@ -918,7 +918,6 @@ create_jail() {
 
     # Apply nameserver (if set)
     if [ -n "${OPT_NAMESERVER}" ]; then
-
         sed -i '' "/^nameserver.*/d" "${bastille_jail_resolv_conf}"
         for ns in $(echo ${OPT_NAMESERVER} | sed 's/,/ /g'); do
             echo "nameserver ${ns}" >> "${bastille_jail_resolv_conf}"
