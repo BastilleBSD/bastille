@@ -91,7 +91,7 @@ for jail in ${JAILS}; do
     LOGIN="$(jexec -l "${jail}" which login)"
     check_fib "${jail}"
 
-    if [ -f "${bastille_jailsdir}/${jail}/env"]; then
+    if [ -f "${bastille_jailsdir}/${jail}/env" ]; then
         ${SETFIB} env -i sh -c "set -a; . "${bastille_jailsdir}/${jail}/env"; jexec -u root "${jail}""
     else
         if [ -n "${USER}" ]; then
