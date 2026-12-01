@@ -556,7 +556,7 @@ create_jail() {
 
         # Configure volume mounts
         : > "${bastille_jail_fstab}"
-        echo "${bastille_imagesdir}/${IMAGE}/root ${bastille_jailsdir}/root nullfs ro 0 0" >> "${bastille_jail_fstab}"
+        echo "${bastille_imagesdir}/${IMAGE_DIR}/root ${bastille_jail_path} nullfs ro 0 0" >> "${bastille_jail_fstab}"
     
         if [ -n "${OPT_OCI_VOLUMES}" ]; then
             echo "${OPT_OCI_VOLUMES}" | while read -r host_path jail_path; do
