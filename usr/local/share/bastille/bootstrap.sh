@@ -181,10 +181,9 @@ bootstrap_directories() {
             if checkyesno bastille_zfs_enable; then
                 if [ -n "${bastille_zfs_zpool}" ]; then
                     zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images"
-                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}/${IMAGE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE}"
                 fi
             else
-                mkdir -p "${bastille_imagesdir}/${IMAGE}"
+                mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}"
             fi
         elif [ ! -d "${bastille_imagesdir}/${IMAGE}" ]; then
             if checkyesno bastille_zfs_enable; then
@@ -227,15 +226,8 @@ cleanup_directories() {
 
     # Cleanup on failed bootstrap
     if [ "${PLATFORM_OS}" = "OCI" ]; then
-        if checkyesno bastille_zfs_enable; then
-            if [ -n "${bastille_zfs_zpool}" ]; then
-                if zfs list "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE}" >/dev/null 2>/dev/null; then
-                    zfs destroy "${bastille_zfs_zpool:?}/${bastille_zfs_prefix:?}/images/${IMAGE}"
-                fi
-            fi
-        fi
-        if [ -d "${bastille_imagesdir}/${IMAGE}" ]; then
-            rm -rf "${bastille_imagesdir:?}/${IMAGE}"
+        if [ -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+            rm -rf "${bastille_imagesdir:?}/${IMAGE_DIR}"
         fi
     else
         if checkyesno bastille_zfs_enable; then
@@ -310,6 +302,9 @@ validate_image() {
     if ! echo "${IMAGE}" | grep -q ":"; then
         IMAGE="${IMAGE}:latest"
     fi
+
+    # Set IMAGE_DIR
+    IMAGE_DIR="$(echo ${IMAGE} | sed 's%\/%_%g')"
 
     # Verify image existence (needed for cleanup)
     if [ ! -d "${bastille_imagesdir}/${IMAGE}" ]; then
@@ -631,8 +626,8 @@ bootstrap_image() {
         fi
 
         info 1 "\nExtracting image..."
-        mkdir -p "${bastille_imagesdir}/${IMAGE}/root"
-        if ! cp -a "${mount}"/* "${bastille_imagesdir}/${IMAGE}/root"; then
+        mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}/root"
+        if ! cp -a "${mount}"/* "${bastille_imagesdir}/${IMAGE_DIR}/root"; then
             buildah --root "${bastille_cachedir}/images" umount "${container}" >/dev/null 2>&1
             buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
             error_notify "[ERROR]: Failed to extract image: ${IMAGE}"
@@ -652,7 +647,7 @@ bootstrap_image() {
         else
             entrypoint="$(printf "%s\n" "${entrypoint}" | jq -r 'if type == "array" then join(" ") else .[] end')"
         fi
-        echo "${entrypoint}" > "${bastille_imagesdir}/${IMAGE}/entrypoint"
+        echo "${entrypoint}" > "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint"
 
         # Set cmd
         local cmd="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Cmd')"
@@ -661,21 +656,21 @@ bootstrap_image() {
         else
             cmd="$(printf "%s\n" "${cmd}" | jq -r 'if type == "array" then join(" ") else .[] end')"
         fi
-        echo "${cmd}" > "${bastille_imagesdir}/${IMAGE}/cmd"
+        echo "${cmd}" > "${bastille_imagesdir}/${IMAGE_DIR}/cmd"
 
         # Set stop signal
         local stop_signal="$(printf '%s' "${json}" | jq -r '.OCIv1.config.StopSignal')"
         if [ "${stop_signal}" = "null" ]; then
             stop_signal="SIGTERM"
         fi
-        echo "${stop_signal}" > "${bastille_imagesdir}/${IMAGE}/stopsignal"
+        echo "${stop_signal}" > "${bastille_imagesdir}/${IMAGE_DIR}/stopsignal"
 
         # Set workingdir
         local workingdir="$(printf '%s' "${json}" | jq -r '.OCIv1.config.WorkingDir')"
         if [ "${workingdir}" = "null" ]; then
             workingdir="/"
         fi
-        echo "${workingdir}" > "${bastille_imagesdir}/${IMAGE}/workingdir"
+        echo "${workingdir}" > "${bastille_imagesdir}/${IMAGE_DIR}/workingdir"
 
         # Set env
         local env="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Env')"
@@ -684,11 +679,11 @@ bootstrap_image() {
         else
             env="$(printf "%s\n" "${env}" | jq -r '.[]')"
         fi
-        echo "${env}" > "${bastille_imagesdir}/${IMAGE}/env"
+        echo "${env}" > "${bastille_imagesdir}/${IMAGE_DIR}/env"
 
         # set puid/guid
-        local puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE}/env" -n PUID 2>/dev/null)"
-        local pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE}/env" -n PGID 2>/dev/null)"
+        local puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PUID 2>/dev/null)"
+        local pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PGID 2>/dev/null)"
 
         # Set porst
         local ports="$(printf '%s' "${json}" | jq -r '.OCIv1.config.ExposedPorts')"
@@ -697,7 +692,7 @@ bootstrap_image() {
         else
             ports="$(printf "%s\n" "${ports}" | jq -r 'keys_unsorted[]')"
         fi
-        echo "${ports}" > "${bastille_imagesdir}/${IMAGE}/ports"
+        echo "${ports}" > "${bastille_imagesdir}/${IMAGE_DIR}/ports"
 
         # Set volumes
         local volumes="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Volumes')"
@@ -706,7 +701,7 @@ bootstrap_image() {
         else
             volumes="$(printf "%s\n" "${volumes}" | jq -r 'keys_unsorted[]')"
         fi
-        echo "${volumes}" > "${bastille_imagesdir}/${IMAGE}/volumes"
+        echo "${volumes}" > "${bastille_imagesdir}/${IMAGE_DIR}/volumes"
 
         # Set labels
         local labels="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Labels')"
@@ -715,10 +710,10 @@ bootstrap_image() {
         else
             labels="$(printf "%s\n" "${labels}" | jq -r 'to_entries[] | "\(.key)=\(.value)"')"
         fi
-        echo "${labels}" > "${bastille_imagesdir}/${IMAGE}/labels"
+        echo "${labels}" > "${bastille_imagesdir}/${IMAGE_DIR}/labels"
 
         # Set OS type
-        echo "${OCI_OS}" > "${bastille_imagesdir}/${IMAGE}/os"
+        echo "${OCI_OS}" > "${bastille_imagesdir}/${IMAGE_DIR}/os"
 
         # Unmount and remove container (image stays)
         buildah --root "${bastille_cachedir}/images" umount "${container}" > /dev/null 2>&1

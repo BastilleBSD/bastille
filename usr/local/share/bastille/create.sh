@@ -114,12 +114,14 @@ validate_release() {
         if ! echo "${IMAGE}" | grep -q ":"; then
             IMAGE="${IMAGE}:latest"
         fi
-        if [ -d "${bastille_imagesdir}/${IMAGE}" ]; then
+        IMAGE_DIR="$(echo ${IMAGE} | sed 's%\/%_%g')"
+
+        if [ -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
             error_notify "[ERROR]: Image must be bootstrapped first."
             error_exit "See 'bastille bootstrap'."
         fi
         # Set OS_RELEASE_DEFINITION
-        OS_RELEASE_DEFINITION="osrelease = \"$(${bastille_imagesdir}/${IMAGE}/root/bin/freebsd-version)\";"
+        OS_RELEASE_DEFINITION="osrelease = \"$(${bastille_imagesdir}/${IMAGE_DIR}/root/bin/freebsd-version)\";"
     else
         error_exit "[ERROR]: Unable to validate Platform OS."
     fi
@@ -512,17 +514,17 @@ create_jail() {
         info 1 "\nCreating an ocijail. This may take a while..."
 
         oci_env_file="${bastille_jailsdir}/${jail}/env"
-        oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE}/entrypoint")"
-        oci_cmd="$(cat "${bastille_imagesdir}/${IMAGE}/cmd")"
-        oci_stop_signal="$(cat "${bastille_imagesdir}/${IMAGE}/stop_signal")"
-        oci_workingdir="$(cat "${bastille_imagesdir}/${IMAGE}/workingdir")"
-        oci_env="$(cat "${bastille_imagesdir}/${IMAGE}/env")"
-        oci_ports="$(cat "${bastille_imagesdir}/${IMAGE}/ports")"
-        oci_volumes="$(cat "${bastille_imagesdir}/${IMAGE}/volumes")"
-        oci_labels="$(cat "${bastille_imagesdir}/${IMAGE}/labels")"
-        oci_os="$(cat "${bastille_imagesdir}/${IMAGE}/os")"
-        oci_puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE}/env" -n PUID 2>/dev/null)"
-        oci_pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE}/env" -n PGID 2>/dev/null)"
+        oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint")"
+        oci_cmd="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/cmd")"
+        oci_stop_signal="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/stop_signal")"
+        oci_workingdir="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/workingdir")"
+        oci_env="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/env")"
+        oci_ports="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/ports")"
+        oci_volumes="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/volumes")"
+        oci_labels="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/labels")"
+        oci_os="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/os")"
+        oci_puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PUID 2>/dev/null)"
+        oci_pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PGID 2>/dev/null)"
  
         if [ -n "${OPT_OCI_ENV}" ]; then
             if [ -n "${oci_env}" ]; then
