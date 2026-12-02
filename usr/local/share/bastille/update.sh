@@ -499,11 +499,11 @@ image_update() {
     done
 
     OCI_OS="$(cat ${bastille_imagesdir}/${IMAGE_DIR}/os)"
-    OLD_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" --type image --format '{{.FromImageID}}' "${IMAGE}")"
+    OLD_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" inspect --type image --format '{{.FromImageID}}' "${IMAGE}")"
     if ! buildah --root "${bastille_cachedir}/images" pull --policy=ifnewer --os="${OCI_OS}" "${IMAGE}"; then
         error_exit "[ERROR]: Failed to pull image: ${IMAGE}"
     fi
-    NEW_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" --type image --format '{{.FromImageID}}' "${IMAGE}")"
+    NEW_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" inspect --type image --format '{{.FromImageID}}' "${IMAGE}")"
     if [ "${OLD_IMAGE_MANIFEST}" = "${NEW_IMAGE_MANIFEST}" ]; then
         info 1 "\nImage is on latest version: ${IMAGE}"
     else
