@@ -485,7 +485,7 @@ image_check() {
     fi
     IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
     if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
-        error_exit "[ERROR]: Image not found: ${IMAGE_DIR}"
+        error_exit "[ERROR]: Image not found: ${IMAGE}"
     fi
 }
 

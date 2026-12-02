@@ -33,7 +33,7 @@
 . /usr/local/share/bastille/common.sh
 
 usage() {
-    error_notify "Usage: bastille list [option(s)] [all|backup|boot|export|import|ip|jail|limit]"
+    error_notify "Usage: bastille list [option(s)] [all|backup|boot|export|image|import|ip|jail|limit]"
     error_notify "                                 [log|path|port|priority|release|snapshot|state|template|type]"
     cat << EOF
     Options:
@@ -594,18 +594,29 @@ list_release() {
                     release_patch=$(sed -n "s/^USERLAND_VERSION=\"\(.*\)\"$/\1/p" "${bastille_releasesdir}/${release}/bin/freebsd-version" 2> /dev/null)
                     release_patch=${release_patch:-${release}}
                     if pkg -r "${bastille_releasesdir}/${release}" which /usr/bin/uname > /dev/null 2>&1; then
-                        info 3 "${release_patch} (pkgbase)"
+                        info 2 "${release_patch} (pkgbase)"
                     else
-                        info 3 "${release_patch}"
+                        info 2 "${release_patch}"
                     fi
                 else
                     if pkg -r "${bastille_releasesdir}/${release}" which /usr/bin/uname > /dev/null 2>&1; then
-                        info 3 "${release} (pkgbase)"
+                        info 2 "${release} (pkgbase)"
                     else
-                        info 3 "${release}"
+                        info 2 "${release}"
                     fi
                 fi
             fi
+        done
+    fi
+}
+
+list_image() {
+    if [ -d "${bastille_imagesdir}" ]; then
+        # TODO: Check if this can be changed to `find` as SC2012 suggests.
+        # shellcheck disable=SC2012
+        image_list="$(ls -v --color=never "${bastille_imagesdir}" | sed -e "s/\n//g" -e "s%_%/%g")"
+        for image in ${image_list}; do
+            info 2 "${image}"
         done
     fi
 }
@@ -759,8 +770,9 @@ elif [ "$#" -eq 1 ]; then
             ;;
         import|imports|export|exports|backup|backups)
             list_import
-            exit 0
             ;;
+        image|images)
+            list_image
         *)
             # Check if we want to query all info for a specific jail instead.
             TARGET="${1}"
