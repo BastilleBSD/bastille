@@ -773,6 +773,7 @@ elif [ "$#" -eq 1 ]; then
             ;;
         image|images)
             list_image
+            ;;
         *)
             # Check if we want to query all info for a specific jail instead.
             TARGET="${1}"

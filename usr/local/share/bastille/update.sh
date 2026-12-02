@@ -522,6 +522,11 @@ case "${TARGET}" in
     templates|TEMPLATES)
         UPDATE_TARGET="TEMPLATES"
         ;;
+    *ghcr.io*|*docker.io*)
+        PLATFORM_OS="OCI"
+        NAME_VERIFY="${TARGET}"
+        UPDATE_TARGET="IMAGE"
+        ;;
     */*)
         BASTILLE_TEMPLATE="${TARGET}"
         UPDATE_TARGET="TEMPLATE"
@@ -555,11 +560,6 @@ case "${TARGET}" in
         PLATFORM_OS="HardenedBSD"
         NAME_VERIFY=$(echo "${TARGET}" | grep -iwE '^([1-9]+)(-stable)$' | sed 's/STABLE/stable/g')
         UPDATE_TARGET="RELEASE"
-        ;;
-    *ghcr.io*|*docker.io*)
-        PLATFORM_OS="OCI"
-        NAME_VERIFY="${TARGET}"
-        UPDATE_TARGET="IMAGE"
         ;;
     *)
         UPDATE_TARGET="JAIL"
