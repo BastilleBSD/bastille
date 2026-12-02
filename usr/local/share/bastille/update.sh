@@ -475,6 +475,43 @@ templates_update() {
     fi
 }
 
+image_check() {
+    
+    IMAGE="${NAME_VERIFY}"
+
+    # Validate release existence
+    if ! echo "${IMAGE}" | grep -q ":"; then
+        IMAGE="${IMAGE}:latest"
+    fi
+    IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
+    if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+        error_exit "[ERROR]: Image not found: ${IMAGE_DIR}"
+    fi
+}
+
+image_update() {
+
+    # Validate necessary packages
+    for dep in buildah jq; do
+        if ! command -v "${dep}" >/dev/null 2>&1; then
+            error_exit "[ERROR]: OCI images require package: ${dep}"
+        fi
+    done
+
+    OCI_OS="$(cat ${bastille_imagesdir}/${IMAGE_DIR}/os)"
+    OLD_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" --type image --format '{{.FromImageID}}' "${IMAGE}")"
+    if ! buildah --root "${bastille_cachedir}/images" pull --policy=ifnewer --os="${OCI_OS}" "${IMAGE}"; then
+        error_exit "[ERROR]: Failed to pull image: ${IMAGE}"
+    fi
+    NEW_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" --type image --format '{{.FromImageID}}' "${IMAGE}")"
+    if [ "${OLD_IMAGE_MANIFEST}" = "${NEW_IMAGE_MANIFEST}" ]; then
+        info 1 "\nImage is on latest version: ${IMAGE}"
+    else
+        info 1 "\nImage updated: ${IMAGE}"
+        info 2 "Restart any jails using this image."
+    fi
+}
+
 # Set needed variables for pkgbase
 HW_MACHINE_ARCH="$(sysctl hw.machine_arch | awk '{ print $2 }')"
 
@@ -519,6 +556,11 @@ case "${TARGET}" in
         NAME_VERIFY=$(echo "${TARGET}" | grep -iwE '^([1-9]+)(-stable)$' | sed 's/STABLE/stable/g')
         UPDATE_TARGET="RELEASE"
         ;;
+    *ghcr.io*|*docker.io*)
+        PLATFORM_OS="OCI"
+        NAME_VERIFY="${TARGET}"
+        UPDATE_TARGET="IMAGE"
+        ;;
     *)
         UPDATE_TARGET="JAIL"
         ;;
@@ -530,7 +572,7 @@ if [ "${PLATFORM_OS}" = "MidnightBSD" ] || [ -f "/bin/midnightbsd-version" ]; th
 fi
 
 # Update
-case ${UPDATE_TARGET} in
+case "${UPDATE_TARGET}" in
     TEMPLATE)
         template_update
         ;;
@@ -539,12 +581,17 @@ case ${UPDATE_TARGET} in
         ;;
     RELEASE)
         release_check
-        info 1 "\nAttempting to update release: ${TARGET}"
+        info 1 "\nUpdating release: ${TARGET}"
         if [ "${PKGBASE}" -eq 1 ]; then
             release_update_pkgbase
         else
             release_update
         fi
+        ;;
+    IMAGE)
+        image_check
+        info 1 "\nUpdating image: ${TARGET}"
+        image_update
         ;;
     JAIL)
         jail_check
@@ -555,6 +602,6 @@ case ${UPDATE_TARGET} in
         fi
         ;;
     *)
-        error_exit "[ERROR]: Unknown update target."
+        error_exit "[ERROR]: Unknown update target: ${UPDATE_TARGET}"
         ;;
 esac
