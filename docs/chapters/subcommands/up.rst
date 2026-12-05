@@ -41,6 +41,9 @@ are ``mode``, ``interface``, and ``ip``.
 For the ``up`` sub-command, Bastille will look for a ``.env`` file in ``${PWD}``, and if present, will
 use any environment variables inside it for the deployment of the OCI image.
 
+If the ``-u|--update`` options is passed, Bastille will first update the image
+before deploying the service.
+
 .. attention::
 
    The ``up`` sub-command is highly experimental and might be removed in a future
@@ -81,9 +84,13 @@ the ``bastille-compose.yml`` stack.
 
 Bastille will create a jail for each ``service``, named after the
 service name. If ports are specified, and mode is set to ``nat``, Bastille
-will also forward them to that service.
+will also forward them to that jail.
 
 .. code-block:: shell
 
   ishmael ~ # bastille up help
-  Usage: bastille up [option(s)]"	
+  Usage: bastille up [option(s)]"
+
+      Options:
+
+      -u | --update     Update image(s) before deploying service(s).

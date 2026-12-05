@@ -7,7 +7,7 @@
 .Sh SYNOPSIS
 .Nm bastille list
 .Op Fl djpu
-.Oo all|backup|export|import|ip|jail
+.Oo all|backup|export|image|import|ip|jail
 limit|log|path|port|priority|snapshot|state|template|type
 .Oc
 .Sh DESCRIPTION
@@ -15,7 +15,7 @@ The
 .Nm bastille list
 sub-command will list any of the above contents for you.
 .Bl -tag -width Ds
-.It Sy bastille list Oo Fl dfjpu Oc Oo all|backup|export|import|ip|jail
+.It Sy bastille list Oo Fl dfjpu Oc Oo all|backup|export|image|import|ip|jail
 limit|log|path|port|priority|snapshot|state|template|type
 .Oc
 .It Sy all
@@ -24,6 +24,8 @@ Deprecated. List jails in old Bastille format.
 List jail backups in the backups directory.
 .It Sy ip
 List only the IP addresses of jails.
+.It Sy image
+List images.
 .It Sy jail
 Print all jail names.
 .It Sy limit
@@ -81,6 +83,7 @@ information you want to see.
 .Xr bastille-cp 8 ,
 .Xr bastille-create 8 ,
 .Xr bastille-destroy 8 ,
+.Xr bastille-down 8 ,
 .Xr bastille-edit 8 ,
 .Xr bastille-etcupdate 8 ,
 .Xr bastille-export 8 ,

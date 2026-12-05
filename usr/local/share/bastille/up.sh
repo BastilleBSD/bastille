@@ -34,17 +34,29 @@
 
 usage() {
     error_notify "Usage: bastille up [option(s)]"
+    cat << EOF
+
+    Options:
+
+    -u | --update     Update image(s) before deploying service(s).
+
+EOF
     exit 1
 }
 
 # Handle options
+OPT_UPDATE=0
 while [ "$#" -gt 0 ]; do
     case "${1}" in
         -h|--help|help)
             usage
             ;;
+        -u|--update)
+            OPT_UPDATE=1
+            shift
+            ;;
         -*)
-            error_exit "[ERROR]: Unknown Option: \"${1}\""
+            error_exit "[ERROR]: Unknown Option: ${1}"
             ;;
         *)
             break
@@ -53,7 +65,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 # Verify parameter count
-if [ $# -ne 0 ]; then
+if [ "$#" -ne 0 ]; then
     usage
 fi
 
@@ -203,6 +215,14 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     mode="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mode=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     ip="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.ip=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     interface="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.interface=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    image="$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d= -f2-)"
+
+    # Update image if OPT_UPDATE=1
+    if [ "${OPT_UPDATE}" -eq 1 ]; then
+        info 1 "\nUpdating image: ${image}"
+        bastille -q update "${image}" >/dev/null 2>/dev/null; then
+    fi
+
     if [ "${mode}" = "host" ] || [ "${mode}" = "inherit" ] || [ -z "${ip}" ]; then
         ip="inherit"
     fi
@@ -219,7 +239,7 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         done
     fi
     cmd="$(printf "%s %s" "${cmd}" "${jail_name}")"
-    cmd="$(printf "%s %s" "${cmd}" "$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d= -f2-)")"
+    cmd="$(printf "%s %s" "${cmd}" "${image}")"
     cmd="$(printf "%s %s" "${cmd}" "${ip}")"
     [ -n "${interface}" ] && cmd="$(printf "%s %s" "${cmd}" "${interface}")"
 

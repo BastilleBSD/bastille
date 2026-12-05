@@ -3,14 +3,18 @@
 .Os
 .Sh NAME
 .Nm bastille up
-.Nd Deploy an OCI jail from a bastille-compose.yml file.
+.Nd Deploy an OCI jail stack from a bastille-compose.yml file.
 .Sh SYNOPSIS
 .Nm bastille up
+.Op Fl u
 .Sh DESCRIPTION
 The
 .Nm bastille up
 sub-command will parse a bastille-compose.yml
 file and deploy any services inside it.
+.Bl -tag -width Ds
+.It Fl u , Fl -update
+Update image(s) before deploying service(s).
 .Sh EXAMPLES
 .Bl -tag -width Ds
 .It Deploy audiobookshelf from /usr/local/projects/audiobookshelf:
@@ -26,6 +30,7 @@ file and deploy any services inside it.
 .Xr bastille-cp 8 ,
 .Xr bastille-create 8 ,
 .Xr bastille-destroy 8 ,
+.Xr bastille-down 8 ,
 .Xr bastille-edit 8 ,
 .Xr bastille-etcupdate 8 ,
 .Xr bastille-export 8 ,

@@ -55,7 +55,7 @@ Enable debug mode.
 .Sh SUBCOMMANDS
 .Bl -tag -width Ds
 .It Sy bootstrap
-Bootstrap a release or template(s).
+Bootstrap release(s), template(s) and image(s).
 .It Sy clone
 Clone an existing jail.
 .It Sy cmd
@@ -71,7 +71,9 @@ Copy file(s)/directorie(s) from host to jail(s).
 .It Sy create
 Create a jail.
 .It Sy destroy
-Destroy jail(s) or release(s).
+Destroy jail(s), release(s) and image(s).
+.It Sy down
+Destroy an OCI jail stack from a bastille-compose.yml file.
 .It Sy edit
 Edit jail configuration files (advanced).
 .It Sy etcupdate
@@ -93,6 +95,8 @@ and
 .Xr cpuset 1 .
 .It Sy list
 List jails, releases, templates and more...
+.It Sy logs
+List jail logs (oci and console).
 .It Sy migrate
 Migrate jail(s) to a remote system.
 .It Sy monitor
@@ -132,7 +136,7 @@ Process viewer. See
 .It Sy umount
 Unmount file(s)/directorie(s) from jail(s).
 .It Sy up
-Deploy an OCI jail from a bastille-compose.yml file.
+Deploy an OCI jail stack from a bastille-compose.yml file.
 .It Sy update
 Update a jail or release.
 .It Sy upgrade
@@ -154,6 +158,7 @@ Manage ZFS options/attributes for jail(s).
 .Xr bastille-cp 8 ,
 .Xr bastille-create 8 ,
 .Xr bastille-destroy 8 ,
+.Xr bastille-down 8 ,
 .Xr bastille-edit 8 ,
 .Xr bastille-etcupdate 8 ,
 .Xr bastille-export 8 ,
