@@ -193,33 +193,33 @@ PROJECT_SERVICES_ORDER="${PROJECT_SERVICES}"
 for service in ${PROJECT_SERVICES}; do
     depends="$(grep "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d= -f2)"
     for depend in ${depends}; do
-        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | sed "s/${depend}//g")"
+        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | grep -v "^${depend}$")"
         PROJECT_SERVICES_ORDER="${depend} ${PROJECT_SERVICES_ORDER}"
     done
 done
 
 for service in ${PROJECT_SERVICES_ORDER}; do
-    jail_name="$(grep -E "^${PROJECT_NAME}.${service}.name=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    mode="$(grep -E "^${PROJECT_NAME}.${service}.network.mode=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    ip="$(grep -E "^${PROJECT_NAME}.${service}.network.ip=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    interface="$(grep -E "^${PROJECT_NAME}.${service}.network.interface=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    mode="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mode=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    ip="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.ip=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    interface="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.interface=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     if [ "${mode}" = "host" ] || [ "${mode}" = "inherit" ] || [ -z "${ip}" ]; then
         ip="inherit"
     fi
     cmd="bastille create -O"
-    for var in $(grep -E "^${PROJECT_NAME}.${service}.environment" "${COMPOSE_CONF}"); do
+    for var in $(grep -E "^${PROJECT_NAME}\.${service}\.environment" "${COMPOSE_CONF}"); do
         var="$(printf "%s" "${var}" | sed -e 's/.*environment.//' -e 's/\"//g')"
         cmd="$(printf "%s %s %s" "${cmd}" "--env" "${var}")"
     done
-    if grep -Eq "^${PROJECT_NAME}.${service}.volumes" "${COMPOSE_CONF}"; then
-        for vol in $(grep -E "^${PROJECT_NAME}.${service}.volumes" "${COMPOSE_CONF}"); do
+    if grep -Eq "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"; then
+        for vol in $(grep -E "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"); do
             host_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $1}')"
             jail_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $2}')"
             cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" ${host_vol} ${jail_vol})"
         done
     fi
     cmd="$(printf "%s %s" "${cmd}" "${jail_name}")"
-    cmd="$(printf "%s %s" "${cmd}" "$(grep -E "^${PROJECT_NAME}.${service}.image" "${COMPOSE_CONF}" | cut -d= -f2-)")"
+    cmd="$(printf "%s %s" "${cmd}" "$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d= -f2-)")"
     cmd="$(printf "%s %s" "${cmd}" "${ip}")"
     [ -n "${interface}" ] && cmd="$(printf "%s %s" "${cmd}" "${interface}")"
 
@@ -227,8 +227,8 @@ for service in ${PROJECT_SERVICES_ORDER}; do
 
     # RDR
     if [ "${mode}" = "nat" ]; then
-        if grep -Eq "^${PROJECT_NAME}.${service}.ports" "${COMPOSE_CONF}"; then
-            for port in $(grep -E "^${PROJECT_NAME}.${service}.ports" "${COMPOSE_CONF}"); do
+        if grep -Eq "^${PROJECT_NAME}\.${service}\.ports" "${COMPOSE_CONF}"; then
+            for port in $(grep -E "^${PROJECT_NAME}\.${service}\.ports" "${COMPOSE_CONF}"); do
                 host_port="$(echo "${port}" | sed 's/.*ports.//' | awk -F"=" '{print $1}')"
                 jail_port="$(echo "${port}" | sed 's/.*ports.//' | awk -F"=" '{print $2}')"
                 bastille rdr "${jail_name}" tcp "${host_port}" "${jail_port}"
@@ -237,9 +237,9 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     fi
 
     # Depend
-    if grep -Eq "^${PROJECT_NAME}.${service}.depend=" "${COMPOSE_CONF}"; then
-        for depend_service in $(grep -E "^${PROJECT_NAME}.${service}.depend=" "${COMPOSE_CONF}" | cut -d= -f2- | sed 's/\"//g'); do
-            depend_jail="$(grep -E "^${PROJECT_NAME}.${depend_service}.name=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    if grep -Eq "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}"; then
+        for depend_service in $(grep -E "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d= -f2- | sed 's/\"//g'); do
+            depend_jail="$(grep -E "^${PROJECT_NAME}\.${depend_service}\.name=" "${COMPOSE_CONF}" | cut -d= -f2-)"
             sysrc -f "${bastille_jailsdir}/${jail_name}/settings.conf" depend+="${depend_jail}"
         done
     fi

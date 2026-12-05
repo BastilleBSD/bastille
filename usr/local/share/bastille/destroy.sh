@@ -269,7 +269,7 @@ destroy_image() {
 
     bastille_image_base="${bastille_imagesdir}/${IMAGE_DIR}"
 
-    info 1 "\nAttempting to destroy image base: ${IMAGE}\n"
+    info 1 "\nAttempting to destroy image: ${IMAGE}\n"
 
     if [ ! -d "${bastille_image_base}" ]; then
         error_exit "[ERROR]: Image not found: ${IMAGE}"
