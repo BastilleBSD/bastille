@@ -182,6 +182,10 @@ get_jail_info() {
     IS_LINUX_JAIL=0
     if [ "$(grep -c "^linprocfs.*${bastille_jailsdir}/${JAIL_NAME}/proc.*linprocfs" "${bastille_jailsdir}/${JAIL_NAME}/fstab" 2> /dev/null)" -gt 0 ]; then IS_LINUX_JAIL=1; fi
     IS_LINUX_JAIL=${IS_LINUX_JAIL:-0}
+    IS_OCI_JAIL=0
+    if [ -f "${bastille_jailsdir}/${JAIL_NAME}/env" ]; then IS_OCI_JAIL=1; fi
+    IS_OCI_JAIL=${IS_OCI_JAIL:-0}
+
 
     # Get jail type
     if grep -qw "${bastille_jailsdir}/${JAIL_NAME}/root/.bastille" "${bastille_jailsdir}/${JAIL_NAME}/fstab"; then
@@ -226,8 +230,10 @@ get_jail_info() {
         # Get jail ports (active)
         JAIL_PORTS=$(pfctl -a "rdr/${JAIL_NAME}" -Psn 2> /dev/null | awk '{ printf "%s/%s:%s\n", $6,$13,$17 }')
 
-        # Get release (FreeBSD or Linux)
-        if [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
+        # Get release (FreeBSD or Linux or OCI)
+        if [ "${IS_OCI_JAIL}" -eq 1 ]; then
+            JAIL_RELEASE=$(sysrc -f "${bastille_jailsdir}/${JAIL_NAME}/settings.conf" -n image_version 2>/dev/null)
+        elif [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
             JAIL_RELEASE=$(jexec -l ${JAIL_NAME} freebsd-version -u 2> /dev/null)
         elif [ "${IS_LINUX_JAIL}" -eq 1 ]; then
             JAIL_RELEASE=$(grep -hE "^NAME=.*$|^VERSION_ID=.*$|^VERSION_CODENAME=.*$" "${JAIL_PATH}/etc/os-release" 2> /dev/null | sed "s/\"//g" | sed "s/ GNU\/Linux//g" | awk -F'=' '{ a[$1] = $2; o++ } o%3 == 0 { print a["VERSION_CODENAME"] " (" a["NAME"] " " a["VERSION_ID"] ")" }')
@@ -259,7 +265,9 @@ get_jail_info() {
 
         # Get jail release (FreeBSD or Linux)
         if [ -n "${JAIL_PATH}" ]; then
-            if [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
+            if [ "${IS_OCI_JAIL}" -eq 1 ]; then
+                JAIL_RELEASE=$(sysrc -f "${bastille_jailsdir}/${JAIL_NAME}/settings.conf" -n image_version 2>/dev/null)
+            elif [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
                 if [ -f "${JAIL_PATH}/bin/freebsd-version" ]; then
                     JAIL_RELEASE=$(grep -Ehs "^USERLAND_VERSION=" "${JAIL_PATH}/bin/freebsd-version" 2> /dev/null | sed "s/[\"\'\^]//g;s/ .*$//g" | sed -n "s/^USERLAND_VERSION=\(.*\)$/\1/p")
                 else
