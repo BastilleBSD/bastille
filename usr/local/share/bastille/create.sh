@@ -376,22 +376,12 @@ EOF
 
 post_create_jail() {
 
+    local bastille_jail_conf_interface=${INTERFACE}
+
     # Common config checks and settings.
     # Using relative paths here.
     # MAKE SURE WE'RE IN THE RIGHT PLACE.
     cd "${bastille_jail_path}" || error_exit "Could not access directory: ${bastille_jail_path}"
-
-    if [ ! -f "${bastille_jail_conf}" ]; then
-        if [ -z "${bastille_network_loopback}" ] && [ -n "${bastille_network_shared}" ]; then
-            local bastille_jail_conf_interface=${bastille_network_shared}
-        fi
-        if [ -n "${bastille_network_loopback}" ] && [ -z "${bastille_network_shared}" ]; then
-            local bastille_jail_conf_interface=${bastille_network_loopback}
-        fi
-        if [ -n "${INTERFACE}" ]; then
-            local bastille_jail_conf_interface=${INTERFACE}
-        fi
-    fi
 
     if [ ! -f "${bastille_jail_fstab}" ]; then
         if [ "${THICK_JAIL}" -eq 0 ] && [ "${CLONE_JAIL}" -eq 0 ]; then
@@ -1331,10 +1321,9 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
             INTERFACE="${bastille_network_bridge}"
         fi
         if [ -z "${INTERFACE}" ]; then
-            error_exit "[ERROR]: Interface not set."
-        else
-            validate_netif
-            validate_netconf
+            if [ "${IP4_ADDR}" != "inherit" ] || [ "${IP4_ADDR}" != "ip_hostname" ]; then
+                error_exit "[ERROR]: Interface not set."
+            fi
         fi
     fi
 else
