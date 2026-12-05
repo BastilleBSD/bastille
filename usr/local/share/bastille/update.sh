@@ -93,6 +93,12 @@ jail_check() {
     # Check if the jail is thick and is running
     set_target_single "${TARGET}"
 
+    # Check for OCI jail
+    if [ -f "${bastille_jailsdir}/${TARGET}/env" ]; then
+        JAIL_PLATFORM_OS="OCI"
+        return
+    fi
+
     check_target_is_running "${TARGET}" || if [ "${AUTO}" -eq 1 ]; then
         bastille start "${TARGET}"
     else
@@ -174,6 +180,44 @@ jail_update() {
         hbsd-update \
         -j "${jailname}" \
         -c "${hbsd_update_conf}"
+
+    elif [ "${JAIL_PLATFORM_OS}" = "OCI" ]; then
+
+        local jailname="${TARGET}"
+        IMAGE="$(sysrc -n ${bastille_jailsdir}/${jailname}/settings.conf image)"
+        IMAGE_VERSION="$(sysrc -n ${bastille_jailsdir}/${jailname}/settings.conf image_version)"
+        IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
+
+        # Validate necessary packages
+        for dep in buildah jq; do
+            if ! command -v "${dep}" >/dev/null 2>&1; then
+                error_exit "[ERROR]: OCI images require package: ${dep}"
+            fi
+        done
+        if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+            error_exit "[ERROR]: Image not found: ${IMAGE}"
+        fi
+
+        if ! bastille -q update "${IMAGE}" >/dev/null 2>/dev/null; then
+            error_exit "[ERROR]: Failed to update image: ${IMAGE}"
+        fi
+
+        NEW_IMAGE_VERSION="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
+
+        if [ "${IMAGE_VERSION}" = "${NEW_IMAGE_VERSION}" ]; then
+            info 1 "\nNo updates available."
+            check 
+        else
+            check_target_is_running "${TARGET}" || if [ "${AUTO}" -eq 1 ]; then
+                bastille start "${TARGET}"
+            else
+                info 1 "\n[${TARGET}]:"
+                error_notify "Jail is not running."
+                error_exit "Use [-a|--auto] to auto-start the jail."
+            fi
+            cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/*" "${bastille_jailsdir}/${jailname}/root/"
+            info 1 "\nJail updated: ${jailname}"
+        fi
     fi
 
     # Update release version (including patch level)
@@ -508,7 +552,6 @@ image_update() {
         info 1 "\nImage is on latest version: ${IMAGE}"
     else
         info 1 "\nImage updated: ${IMAGE}"
-        info 2 "Restart any jails using this image."
     fi
 }
 

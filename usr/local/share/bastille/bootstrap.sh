@@ -185,13 +185,13 @@ bootstrap_directories() {
             else
                 mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}"
             fi
-        elif [ ! -d "${bastille_imagesdir}/${IMAGE}" ]; then
+        elif [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
             if checkyesno bastille_zfs_enable; then
                 if [ -n "${bastille_zfs_zpool}" ]; then
-                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}/${IMAGE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE}"
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}/${IMAGE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE_DIR}"
                 fi
            else
-               mkdir -p "${bastille_imagesdir}/${IMAGE}"
+               mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}"
            fi
         fi
     else
@@ -627,7 +627,7 @@ bootstrap_image() {
 
         info 1 "\nExtracting image..."
         mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}/root"
-        if ! cp -a "${mount}"/* "${bastille_imagesdir}/${IMAGE_DIR}/root"; then
+        if ! cp -af "${mount}"/* "${bastille_imagesdir}/${IMAGE_DIR}/root/"; then
             buildah --root "${bastille_cachedir}/images" umount "${container}" >/dev/null 2>&1
             buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
             error_notify "[ERROR]: Failed to extract image: ${IMAGE}"
@@ -639,6 +639,13 @@ bootstrap_image() {
 
         # Extract json config
         local json="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}")"
+
+        # Set version
+        local version="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]'
+        if [ "${version}" = "null" ]; then
+            version=""
+        fi
+        echo "${version}" > "${bastille_imagesdir}/${IMAGE_DIR}/version"
 
         # Set entrypoint
         local entrypoint="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Entrypoint')"

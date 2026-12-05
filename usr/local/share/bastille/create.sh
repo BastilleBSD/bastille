@@ -99,9 +99,12 @@ validate_release() {
     # Validate Linux releases
     if [ "${PLATFORM_OS}" = "Ubuntu" ] || [ "${PLATFORM_OS}" = "Debian" ]; then
         if [ "${LINUX_JAIL}" -eq 0 ]; then
-            error_exit "[ERROR]: Linux releases can only be used with [-L|--linux]"
+            error_exit "[ERROR]: Linux releases can only be used with [-L|--linux]."
         fi
     elif [ "${PLATFORM_OS}" = "FreeBSD" ] || [ "${PLATFORM_OS}" = "HardenedBSD" ] || [ "${PLATFORM_OS}" = "MidnightBSD" ]; then
+        if [ "${OCI_JAIL}" -eq 1 ]; then
+            error_exit "[ERROR]: FreeBSD releases cannot be used with [-O|--oci]."
+        fi
         # Validate release existence
         if [ ! -d "${bastille_releasesdir}/${RELEASE}" ]; then
             error_notify "[ERROR]: Release must be bootstrapped first."
@@ -134,6 +137,7 @@ define_ips() {
     IP6_DEFINITION=""
     IP4_ADDR=""
     IP6_ADDR=""
+    bastille_jail_conf_interface="${INTERFACE}"
 
     for ip in ${IP}; do
         validate_ip "${ip}" "${VNET_JAIL}"
@@ -157,19 +161,6 @@ define_ips() {
     if [ -n "${IP6_ADDR}" ]; then
         if [ "${IP6_ADDR}" = "SLAAC" ] && [ "${VNET_JAIL}" -eq 0 ]; then
             error_exit "[ERROR]: Unsupported IP option for standard jail: ${IP6_ADDR}"
-        fi
-    fi
-
-    # Set interface value
-    if [ ! -f "${bastille_jail_conf}" ]; then
-        if [ -z "${bastille_network_loopback}" ] && [ -n "${bastille_network_shared}" ]; then
-            local bastille_jail_conf_interface=${bastille_network_shared}
-        fi
-        if [ -n "${bastille_network_loopback}" ] && [ -z "${bastille_network_shared}" ]; then
-            local bastille_jail_conf_interface=${bastille_network_loopback}
-        fi
-        if [ -n "${INTERFACE}" ]; then
-            local bastille_jail_conf_interface=${INTERFACE}
         fi
     fi
 
@@ -301,7 +292,11 @@ generate_oci_jail_conf() {
     if [ "$(sysctl -n security.jail.jailed)" -eq 1 ]; then
         devfs_ruleset_value=0
     else
-        devfs_ruleset_value=4
+        if [ "${VNET_JAIL}" -eq 1 ]; then
+            devfs_ruleset_value=13
+        else
+            devfs_ruleset_value=4
+        fi
     fi
 
     if [ "${VNET_JAIL}" -eq 1 ]; then
@@ -511,8 +506,9 @@ create_jail() {
     ######################
     if [ "${OCI_JAIL}" -eq 1 ]; then
 
-        info 1 "\nCreating an ocijail. This may take a while..."
+        info 1 "\nCreating an ocijail..."
 
+        oci_image_version="$(cat ${bastille_imagesdir}/${IMAGE_DIR}/version)"
         oci_env_file="${bastille_jailsdir}/${NAME}/env"
         oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint")"
         oci_cmd="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/cmd")"
@@ -554,11 +550,12 @@ create_jail() {
             EXEC_STOP_DEFINITION=""
         fi
 
+        # Copy image to jail root
+        cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/*" "${bastille_jail_path}/"
+
         # Configure volume mounts
-        : > "${bastille_jail_fstab}"
-        echo "${bastille_imagesdir}/${IMAGE_DIR}/root ${bastille_jail_path} nullfs ro 0 0" >> "${bastille_jail_fstab}"
-    
         if [ -n "${OPT_OCI_VOLUMES}" ]; then
+            exclude_path="$(echo "${oci_volumes}" | awk '{print $2}' | sed 's%^/%%g')"
             echo "${OPT_OCI_VOLUMES}" | while read -r host_path jail_path; do
                 host_path_full="$(realpath "${host_path}")"
                 jail_path_full="${bastille_jail_path}${jail_path}"
@@ -573,6 +570,7 @@ create_jail() {
             done
         elif [ -n "${oci_volumes}" ]; then
             oci_data_path="${bastille_volumesdir}/${NAME}"
+            exclude_path="$(echo "${oci_volumes}" | sed 's%^/%%g')"
             echo "${oci_volumes}" | while read -r oci_volume_path; do
                 [ -n "${oci_volume_path}" ] || continue
                 oci_volume_name="$(echo "${oci_volume_path}" | sed 's|//|/|g')"
@@ -588,19 +586,13 @@ create_jail() {
             done
         fi
 
-        if [ ! -f "${bastille_jail_conf}" ]; then
-            if [ -z "${bastille_network_loopback}" ] && [ -n "${bastille_network_shared}" ]; then
-                local bastille_jail_conf_interface=${bastille_network_shared}
-            fi
-            if [ -n "${bastille_network_loopback}" ] && [ -z "${bastille_network_shared}" ]; then
-                local bastille_jail_conf_interface=${bastille_network_loopback}
-            fi
-            if [ -n "${INTERFACE}" ]; then
-                local bastille_jail_conf_interface=${INTERFACE}
-            fi
+        # Create rc.conf and resolv.conf
+        if [ ! -f "${bastille_jail_path}/etc/rc.conf" ]; then
+            touch "${bastille_jail_path}/etc/rc.conf"
         fi
-        [ -f "${bastille_jail_resolv_conf}" ] || touch "${bastille_jail_resolv_conf}"
-        [ -f "${bastille_jail_rc_conf}" ] || touch "${bastille_jail_rc_conf}"
+        if [ ! -f "${bastille_jail_path}/etc/resolv.conf" ]; then
+            touch "${bastille_jail_path}/etc/resolv.conf"
+        fi
     fi
 
     if [ "${EMPTY_JAIL}" -eq 0 ] && [ "${LINUX_JAIL}" -eq 0 ] && [ "${OCI_JAIL}" -eq 0 ]; then
@@ -789,6 +781,10 @@ create_jail() {
     sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" boot=${BOOT} >/dev/null
     sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" depend="" >/dev/null
     sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" priority="${PRIORITY}" >/dev/null
+    if [ "${OCI_JAIL}" -eq 1 ]; then
+        sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" image="${IMAGE}" >/dev/null
+        sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" image_version="${IMAGE_VERSION}" >/dev/null
+    fi
 
     # Jail must be started before applying the default template. -- cwells
     if [ "${EMPTY_JAIL}" -eq 0 ]; then
@@ -1328,20 +1324,27 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
     fi
 
     # Validate interface
-    # Interface must be set with vnet jails
     if [ -n "${INTERFACE}" ]; then
         validate_netif
         validate_netconf
-    elif [ "${VNET_JAIL}" -eq 1 ]; then
-        if [ -z "${INTERFACE}" ]; then
-            if [ -z "${bastille_network_shared}" ]; then
-                error_exit "[ERROR]: Network interface not set."
-            else
-                validate_netconf
-            fi
-        fi
     else
-        validate_netconf
+        if [ "${VNET_JAIL}" -eq 0 ]; then
+            if route -n get "${IP4_ADDR}" | grep -q "gateway:"; then
+                INTERFACE="${bastille_network_loopback}"
+            else
+                INTERFACE="${bastille_network_shared}"
+            fi
+        elif [ "${VNET_JAIL_STANDARD}" -eq 1 ]; then
+            INTERFACE="${bastille_network_vnet}"
+        elif [ "${VNET_JAIL_BRIDGE}" -eq 1 ]; then
+            INTERFACE="${bastille_network_bridge}"
+        fi
+        if [ -z "${INTERFACE}" ]; then
+            error_exit "[ERROR]: Interface not set."
+        else
+            validate_netif
+            validate_netconf
+        fi
     fi
 else
     info 1 "\nCreating empty jail: ${NAME}"
@@ -1380,3 +1383,4 @@ if [ -z ${bastille_template_vlan+x} ]; then
 fi
 
 create_jail "${NAME}" "${RELEASE}" "${IP}" "${INTERFACE}"
+

@@ -33,14 +33,13 @@
 . /usr/local/share/bastille/common.sh
 
 usage() {
-    error_notify "Usage: bastille destroy [option(s)] JAIL"
-    error_notify "                                    RELEASE"
+    error_notify "Usage: bastille destroy [option(s)] JAIL|RELEASE|IMAGE"
     cat << EOF
 
     Options:
 
     -a | --auto         Auto mode. Start/stop jail(s) if required.
-    -c | --no-cache     Do not destroy cache when destroying a release (legacy releases).
+    -c | --no-cache     Do not destroy cache when destroying a release or image.
     -f | --force        Force unmount any mounted datasets when destroying a jail or release (ZFS only).
     -y | --yes          Do not prompt. Assume always yes.
 
@@ -51,7 +50,7 @@ EOF
 destroy_jail() {
 
     local jail="${1}"
-    local OPTIONS=""
+    local options=""
 
     bastille_jail_base="${bastille_jailsdir}/${jail}"
     bastille_jail_log_console="${bastille_logsdir}/${jail}/console.log"
@@ -102,14 +101,14 @@ destroy_jail() {
         if checkyesno bastille_zfs_enable; then
             if [ -n "${bastille_zfs_zpool}" ]; then
                 if [ -n "${jail}" ]; then
-                    OPTIONS="-r"
+                    options="-r"
                     if [ "${FORCE}" = "1" ]; then
-                        OPTIONS="-rf"
+                        options="-rf"
                     fi
                     # Remove jail zfs dataset recursively, or abort if error thus precerving jail content.
                     # This will deal with the common "cannot unmount 'XYZ': pool or dataset is busy"
                     # unless the force option is defined by the user, otherwise will have a partially deleted jail.
-                    if ! zfs destroy "${OPTIONS}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/jails/${jail}"; then
+                    if ! zfs destroy "${options}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/jails/${jail}"; then
                         ERRORS=$((ERRORS + 1))
                         error_continue "[ERROR]: Jail dataset(s) appears to be busy, exiting."
                     fi
@@ -148,7 +147,7 @@ destroy_jail() {
 
 destroy_release() {
 
-    local OPTIONS
+    local options
 
     ## check release name match before destroy
     if [ -n "${NAME_VERIFY}" ]; then
@@ -218,14 +217,14 @@ destroy_release() {
             if checkyesno bastille_zfs_enable; then
                 if [ -n "${bastille_zfs_zpool}" ]; then
                     if [ -n "${TARGET}" ]; then
-                        OPTIONS="-r"
+                        options="-r"
                         if [ "${FORCE}" = "1" ]; then
-                            OPTIONS="-rf"
+                            options="-rf"
                         fi
-                        zfs destroy "${OPTIONS}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${TARGET}"
+                        zfs destroy "${options}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${TARGET}"
                         if [ "${NO_CACHE}" = "0" ]; then
                             if [ -d "${bastille_cachedir}/${TARGET}" ]; then
-                                zfs destroy "${OPTIONS}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${TARGET}"
+                                zfs destroy "${options}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${TARGET}"
                             fi
                         fi
                     fi
@@ -248,6 +247,74 @@ destroy_release() {
             fi
         else
             error_exit "[ERROR]: Cannot destroy base with child jails."
+        fi
+    fi
+}
+
+destroy_image() {
+
+    local options
+
+    ## check release name match before destroy
+    if [ -n "${NAME_VERIFY}" ]; then
+        TARGET="${NAME_VERIFY}"
+    else
+        usage
+    fi
+
+    if ! echo "${IMAGE}" | grep -q ":"; then
+        IMAGE="${IMAGE}:latest"
+    fi
+    IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
+
+    bastille_image_base="${bastille_imagesdir}/${IMAGE_DIR}"
+
+    info 1 "\nAttempting to destroy image base: ${IMAGE}\n"
+
+    if [ ! -d "${bastille_image_base}" ]; then
+        error_exit "[ERROR]: Image not found: ${IMAGE}"
+    else
+        # Ask if user is sure they want to destroy the image
+        # but only if AUTO_YES=0
+        if [ "${AUTO_YES}" -ne 1 ]; then
+            # shellcheck disable=SC3045
+            read -p "Are you sure you want to continue? [y|n]:" answer
+            case "${answer}" in
+                [Yy]|[Yy][Ee][Ss])
+                    ;;
+                [Nn]|[Nn][Oo])
+                    error_exit "[ERROR]: Cancelled by user."
+                    ;;
+                *)
+                    error_exit "[ERROR]: Invalid input. Please answer 'y' or 'n'."
+                    ;;
+		    esac
+	    fi
+        # Check for release children
+        info 2 "Destroying release base..."
+        if checkyesno bastille_zfs_enable; then
+            if [ -n "${bastille_zfs_zpool}" ]; then
+                if [ -n "${TARGET}" ]; then
+                    options="-r"
+                fi
+                if [ "${FORCE}" = "1" ]; then
+                    options="-rf"
+                fi
+                zfs destroy "${options}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE_DIR}"
+            fi
+        fi
+
+        if [ -d "${bastille_image_base}" ]; then
+            ## removing all flags
+            chflags -R noschg "${bastille_image_base}"
+
+            ## remove jail base
+            rm -rf "${bastille_image_base}"
+        fi
+
+        if [ "${NO_CACHE}" = "0" ]; then
+            ## remove cache by default
+            buildah --root "${bastille_cachedir}/images" rmi "${IMAGE}"
         fi
     fi
 }
@@ -357,6 +424,10 @@ case "${TARGET}" in
         ## check for Linux releases
         NAME_VERIFY=$(echo "${TARGET}" | grep -iwE '(Debian10)$|(Debian11)$|(Debian12)$' | sed 's/DEBIAN/Debian/g')
         destroy_release
+        ;;
+    *ghcr.io*|*docker.io*)
+        NAME_VERIFY="${TARGET}"
+        destroy_image
         ;;
     *)
         if [ -d "${bastille_releasesdir}/${TARGET}" ]; then
