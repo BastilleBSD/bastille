@@ -184,8 +184,8 @@ jail_update() {
     elif [ "${JAIL_PLATFORM_OS}" = "OCI" ]; then
 
         local jailname="${TARGET}"
-        IMAGE="$(sysrc -n ${bastille_jailsdir}/${jailname}/settings.conf image)"
-        IMAGE_VERSION="$(sysrc -n ${bastille_jailsdir}/${jailname}/settings.conf image_version)"
+        IMAGE="$(sysrc -f ${bastille_jailsdir}/${jailname}/settings.conf -n image)"
+        IMAGE_VERSION="$(sysrc -f ${bastille_jailsdir}/${jailname}/settings.conf -n image_version)"
         IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
 
         # Validate necessary packages
