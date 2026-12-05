@@ -1321,7 +1321,7 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
             INTERFACE="${bastille_network_bridge}"
         fi
         if [ -z "${INTERFACE}" ]; then
-            if [ "${IP4_ADDR}" != "inherit" ] || [ "${IP4_ADDR}" != "ip_hostname" ]; then
+            if [ "${IP4_ADDR}" != "inherit" ] && [ "${IP4_ADDR}" != "ip_hostname" ]; then
                 error_exit "[ERROR]: Interface not set."
             fi
         fi
