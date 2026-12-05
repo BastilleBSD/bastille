@@ -68,6 +68,7 @@ Available Commands:
   cp          Copy file(s)/directorie(s) from host to jail(s).
   create      Create a jail.
   destroy     Destroy jail(s) or release(s).
+  down        Destroy an OCI jail stack from a bastille-compose.yml file.
   edit        Edit jail configuration files (advanced).
   etcupdate   Update /etc for jail(s).
   export      Export a jail.
@@ -96,7 +97,7 @@ Available Commands:
   tags        Manage tags for jail(s).
   template    Apply templates to jail(s).
   top         Process viewer. See top(1).
-  up          Deploy an OCI jail from a bastille-compose.yml file.
+  up          Deploy an OCI jail stack from a bastille-compose.yml file.
   umount      Unmount file(s)/directorie(s) from jail(s).
   update      Update a jail or release.
   upgrade     Upgrade a jail to new release.
@@ -236,6 +237,7 @@ case "${CMD}" in
     destroy|destory)
         CMD="destroy"
         ;;
+    down) ;;
     edit) ;;
     etcupdate) ;;
     export) ;;
