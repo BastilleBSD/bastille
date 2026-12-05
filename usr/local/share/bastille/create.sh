@@ -488,17 +488,6 @@ create_jail() {
         ## removed temporarely / only for X11 jails? @hackacad
         #echo -e "/home           ${bastille_jail_path}/home     nullfs          rw                      0       0" >> "${bastille_jail_fstab}"
 
-        if [ ! -f "${bastille_jail_conf}" ]; then
-            if [ -z "${bastille_network_loopback}" ] && [ -n "${bastille_network_shared}" ]; then
-                local bastille_jail_conf_interface=${bastille_network_shared}
-            fi
-            if [ -n "${bastille_network_loopback}" ] && [ -z "${bastille_network_shared}" ]; then
-                local bastille_jail_conf_interface=${bastille_network_loopback}
-            fi
-            if [ -n "${INTERFACE}" ]; then
-                local bastille_jail_conf_interface=${INTERFACE}
-            fi
-        fi
     fi
 
     ######################
@@ -551,7 +540,9 @@ create_jail() {
         fi
 
         # Copy image to jail root
-        cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/*" "${bastille_jail_path}/"
+        mkdir -p "${bastille_jail_path}"
+        mkdir -p "${bastille_jail_path}/dev"
+        cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/." "${bastille_jail_path}/"
 
         # Configure volume mounts
         if [ -n "${OPT_OCI_VOLUMES}" ]; then
@@ -783,7 +774,7 @@ create_jail() {
     sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" priority="${PRIORITY}" >/dev/null
     if [ "${OCI_JAIL}" -eq 1 ]; then
         sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" image="${IMAGE}" >/dev/null
-        sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" image_version="${IMAGE_VERSION}" >/dev/null
+        sysrc -f "${bastille_jailsdir}/${NAME}/settings.conf" image_version="${oci_image_version}" >/dev/null
     fi
 
     # Jail must be started before applying the default template. -- cwells
@@ -1383,4 +1374,3 @@ if [ -z ${bastille_template_vlan+x} ]; then
 fi
 
 create_jail "${NAME}" "${RELEASE}" "${IP}" "${INTERFACE}"
-

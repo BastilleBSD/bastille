@@ -641,7 +641,7 @@ bootstrap_image() {
         local json="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}")"
 
         # Set version
-        local version="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]'
+        local version="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
         if [ "${version}" = "null" ]; then
             version=""
         fi

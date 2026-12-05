@@ -194,6 +194,7 @@ jail_update() {
                 error_exit "[ERROR]: OCI images require package: ${dep}"
             fi
         done
+
         if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
             error_exit "[ERROR]: Image not found: ${IMAGE}"
         fi
@@ -215,19 +216,29 @@ jail_update() {
                 error_notify "Jail is not running."
                 error_exit "Use [-a|--auto] to auto-start the jail."
             fi
+            info 1 "\n[${TARGET}]:"
             cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/*" "${bastille_jailsdir}/${jailname}/root/"
+            UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
+            if [ -n "${UPDATED_RELEASE}" ]; then
+                bastille config ${TARGET} set osrelease ${UPDATED_RELEASE} >/dev/null 2>/dev/null
+            fi
+            if [ "${AUTO}" -eq 1 ]; then
+                bastille start "${jailname}"
+            fi
             info 1 "\nJail updated: ${jailname}"
         fi
     fi
 
     # Update release version (including patch level)
-    UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
-    if [ "${OLD_RELEASE}" != "${UPDATED_RELEASE}" ]; then
-        bastille config ${TARGET} set osrelease ${UPDATED_RELEASE} >/dev/null 2>/dev/null
-        info 1 "\nUpdate complete: ${OLD_RELEASE} > ${UPDATED_RELEASE}\n"
-    else
-        info 1 "\nNo updates available.\n"
-    fi
+    if [ "${JAIL_PLATFORM_OS}" != "OCI" ]; then
+        UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
+        if [ "${OLD_RELEASE}" != "${UPDATED_RELEASE}" ]; then
+            bastille config ${TARGET} set osrelease ${UPDATED_RELEASE} >/dev/null 2>/dev/null
+            info 1 "\nUpdate complete: ${OLD_RELEASE} > ${UPDATED_RELEASE}\n"
+        else
+            info 1 "\nNo updates available.\n"
+        fi
+    fi    
 }
 
 jail_update_pkgbase() {
