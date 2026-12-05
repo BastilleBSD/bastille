@@ -207,7 +207,6 @@ jail_update() {
 
         if [ "${IMAGE_VERSION}" = "${NEW_IMAGE_VERSION}" ]; then
             info 1 "\nNo updates available."
-            check 
         else
             check_target_is_running "${TARGET}" || if [ "${AUTO}" -eq 1 ]; then
                 bastille start "${TARGET}"
