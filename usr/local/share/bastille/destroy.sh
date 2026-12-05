@@ -262,8 +262,8 @@ destroy_image() {
         usage
     fi
 
-    if ! echo "${IMAGE}" | grep -q ":"; then
-        IMAGE="${IMAGE}:latest"
+    if ! echo "${TARGET}" | grep -q ":"; then
+        IMAGE="${TARGET}:latest"
     fi
     IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
 
@@ -290,11 +290,10 @@ destroy_image() {
                     ;;
 		    esac
 	    fi
-        # Check for release children
-        info 2 "Destroying release base..."
+        info 2 "Destroying image base..."
         if checkyesno bastille_zfs_enable; then
             if [ -n "${bastille_zfs_zpool}" ]; then
-                if [ -n "${TARGET}" ]; then
+                if [ -n "${IMAGE_DIR}" ]; then
                     options="-r"
                 fi
                 if [ "${FORCE}" = "1" ]; then
