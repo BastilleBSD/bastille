@@ -665,7 +665,7 @@ bootstrap_image() {
         fi
         echo "${cmd}" > "${bastille_imagesdir}/${IMAGE_DIR}/cmd"
 
-        # Set stop signal
+        # Set stopsignal
         local stop_signal="$(printf '%s' "${json}" | jq -r '.OCIv1.config.StopSignal')"
         if [ "${stop_signal}" = "null" ]; then
             stop_signal="SIGTERM"
@@ -688,11 +688,7 @@ bootstrap_image() {
         fi
         echo "${env}" > "${bastille_imagesdir}/${IMAGE_DIR}/env"
 
-        # set puid/guid
-        local puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PUID 2>/dev/null)"
-        local pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PGID 2>/dev/null)"
-
-        # Set porst
+        # Set ports
         local ports="$(printf '%s' "${json}" | jq -r '.OCIv1.config.ExposedPorts')"
         if [ "${ports}" = "null" ] || [ "${ports}" = "{}" ]; then
             ports=""

@@ -169,18 +169,18 @@ convert_symlinks() {
     # Work with the symlinks, revert on first cp error
     if [ -d "${bastille_releasesdir}/${RELEASE}" ]; then
         # Retrieve old symlinks temporarily
-        for _link in ${SYMLINKS}; do
-            if [ -L "${_link}" ]; then
-                mv "${_link}" "${_link}.old"
+        for link in ${SYMLINKS}; do
+            if [ -L "${link}" ]; then
+                mv "${link}" "${link}.old"
             fi
         done
 
         # Copy new files to destination jail
         info 1 "\nCopying required base files to container..."
-        for _link in ${SYMLINKS}; do
-            if [ ! -d "${_link}" ]; then
-                if [ -d "${bastille_releasesdir}/${RELEASE}/${_link}" ]; then
-                    cp -a "${bastille_releasesdir}/${RELEASE}/${_link}" "${bastille_jailsdir}/${TARGET}/root/${_link}"
+        for link in ${SYMLINKS}; do
+            if [ ! -d "${link}" ]; then
+                if [ -d "${bastille_releasesdir}/${RELEASE}/${link}" ]; then
+                    cp -a "${bastille_releasesdir}/${RELEASE}/${link}" "${bastille_jailsdir}/${TARGET}/root/${_link}"
                 fi
                 if [ "$?" -ne 0 ]; then
                     revert_convert
@@ -189,9 +189,9 @@ convert_symlinks() {
         done
 
         # Remove the old symlinks on success
-        for _link in ${SYMLINKS}; do
-            if [ -L "${_link}.old" ]; then
-                rm -r "${_link}.old"
+        for link in ${SYMLINKS}; do
+            if [ -L "${link}.old" ]; then
+                rm -r "${link}.old"
             fi
         done
     else
@@ -202,17 +202,17 @@ convert_symlinks() {
 revert_convert() {
     # Revert the conversion on first cp error
     error_notify "[ERROR]: A problem has occurred while copying the files. Reverting changes..."
-    for _link in ${SYMLINKS}; do
-        if [ -d "${_link}" ]; then
-            chflags -R noschg "${bastille_jailsdir}/${TARGET}/root/${_link}"
-            rm -rf "${bastille_jailsdir}/${TARGET}/root/${_link}"
+    for link in ${SYMLINKS}; do
+        if [ -d "${link}" ]; then
+            chflags -R noschg "${bastille_jailsdir}/${TARGET}/root/${link}"
+            rm -rf "${bastille_jailsdir:?}/${TARGET:?}/root/${link}"
         fi
     done
 
     # Restore previous symlinks
-    for _link in ${SYMLINKS}; do
-        if [ -L "${_link}.old" ]; then
-            mv "${_link}.old" "${_link}"
+    for link in ${SYMLINKS}; do
+        if [ -L "${link}.old" ]; then
+            mv "${link}.old" "${link}"
         fi
     done
     error_exit "Changes for '${TARGET}' has been reverted."

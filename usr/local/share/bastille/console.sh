@@ -92,7 +92,7 @@ for jail in ${JAILS}; do
     check_fib "${jail}"
 
     if [ -f "${bastille_jailsdir}/${jail}/env" ]; then
-        ${SETFIB} env -i sh -c "set -a; . "${bastille_jailsdir}/${jail}/env"; jexec -u root "${jail}""
+        ${SETFIB} env -i sh -c "set -a; . \"${bastille_jailsdir}/${jail}/env\"; jexec -u root \"${jail}\""
     else
         if [ -n "${USER}" ]; then
             if ${SETFIB} jexec -l "${jail}" id "${USER}" >/dev/null 2>&1; then

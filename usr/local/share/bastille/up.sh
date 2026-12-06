@@ -220,7 +220,7 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     # Update image if OPT_UPDATE=1
     if [ "${OPT_UPDATE}" -eq 1 ]; then
         info 1 "\nUpdating image: ${image}"
-        bastille -q update "${image}" >/dev/null 2>/dev/null; then
+        bastille -q update "${image}" >/dev/null 2>/dev/null
     fi
 
     if [ "${mode}" = "host" ] || [ "${mode}" = "inherit" ] || [ -z "${ip}" ]; then

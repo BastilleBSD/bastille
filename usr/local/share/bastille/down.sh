@@ -59,7 +59,6 @@ fi
 
 FILE="${PWD}/bastille-compose.yml"
 COMPOSE_CONF="${PWD}/bastille-compose.conf"
-ENV_FILE="${PWD}/.env"
 
 # Validate file existence
 if [ ! -f "${FILE}" ]; then

@@ -492,6 +492,7 @@ create_jail() {
         oci_stopsignal="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/stopsignal")"
         oci_workingdir="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/workingdir")"
         oci_env="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/env")"
+        # shellcheck disable=SC2034
         oci_ports="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/ports")"
         oci_volumes="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/volumes")"
         oci_labels="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/labels")"
@@ -540,7 +541,6 @@ create_jail() {
 
         # Configure volume mounts
         if [ -n "${OPT_OCI_VOLUMES}" ]; then
-            exclude_path="$(echo "${oci_volumes}" | awk '{print $2}' | sed 's%^/%%g')"
             echo "${OPT_OCI_VOLUMES}" | while read -r host_path jail_path; do
                 host_path_full="$(realpath "${host_path}")"
                 jail_path_full="${bastille_jail_path}${jail_path}"
@@ -555,7 +555,6 @@ create_jail() {
             done
         elif [ -n "${oci_volumes}" ]; then
             oci_data_path="${bastille_volumesdir}/${NAME}"
-            exclude_path="$(echo "${oci_volumes}" | sed 's%^/%%g')"
             echo "${oci_volumes}" | while read -r oci_volume_path; do
                 [ -n "${oci_volume_path}" ] || continue
                 oci_volume_name="$(echo "${oci_volume_path}" | sed 's|//|/|g')"
@@ -746,7 +745,7 @@ create_jail() {
         generate_linux_jail_conf
     elif [ "${OCI_JAIL}" -eq 1 ]; then
         generate_oci_jail_conf
-        properties="$(grep -o 'org.freebsd.jail.*' "${bastille_imagesdir}/${IMAGE_DIR}/labels" | sed 's/org.freebsd.jail.//g' | awk -F"=" '{print $1}')"
+        properties="$(printf '%s\n' "${oci_labels}" | grep -o 'org.freebsd.jail.*' | sed 's/org.freebsd.jail.//g' | awk -F"=" '{print $1}')"
 		for prop in ${properties}; do
             bastille -q config "${NAME}" set "${prop}"
 		done
