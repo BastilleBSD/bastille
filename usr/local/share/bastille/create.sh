@@ -616,9 +616,9 @@ create_jail() {
             ## rw
             ## copy only required files for thin jails
             FILE_LIST=".cshrc .profile COPYRIGHT dev etc media mnt net proc root tmp var usr/obj usr/tests"
-            for files in ${FILE_LIST}; do
-                if [ -f "${bastille_releasesdir}/${RELEASE}/${files}" ] || [ -d "${bastille_releasesdir}/${RELEASE}/${files}" ]; then
-                    if ! cp -a "${bastille_releasesdir}/${RELEASE}/${files}" "${bastille_jail_path}/${files}"; then
+            for file in ${FILE_LIST}; do
+                if [ -f "${bastille_releasesdir}/${RELEASE}/${file}" ] || [ -d "${bastille_releasesdir}/${RELEASE}/${file}" ]; then
+                    if ! cp -a "${bastille_releasesdir}/${RELEASE}/${file}" "${bastille_jail_path}/${file}"; then
                         ## notify and clean stale files/directories
                         bastille destroy -af "${NAME}"
                         error_exit "[ERROR]: Failed to copy release files. Please retry create!"
