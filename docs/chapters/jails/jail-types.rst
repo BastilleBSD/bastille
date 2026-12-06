@@ -120,7 +120,7 @@ Supported container repositories are currently ``ghcr.io`` and ``docker.io``.
 
 .. attention::
 
-   The default storage driver for buildah is zfs. If younare using UFS, set
+   The default storage driver for buildah is zfs. If you are using UFS, set
    ``driver = "vfs"`` in ``/usr/local/etc/containers/storage.conf``.
 
 
