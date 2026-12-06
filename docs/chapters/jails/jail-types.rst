@@ -102,16 +102,17 @@ inside jails.
 Getting Started
 ^^^^^^^^^^^^^^^
 
-To get started with OCI jails, make sure you have ``bastille_imagesdir="${bastille_prefix}/images``
+To get started with OCI jails, make sure you have ``bastille_imagesdir="${bastille_prefix}/images"``
 in your config file.
 
 You will also need to install the ``buildah`` and ``jq`` packages. Run ``pkg install -y buildah jq``.
 These packages help us fetch the images and extract the necessary components to run it, such as
 the ``entrypoint``, ``volumes``, ``cmd`` and ``stop signal``. The images are stored
 in ``${bastille_imagesdir}``. Image cache uses ``${bastille_cachedir}/images``. Keep this in mind
-when destroying an image. Use ``-c|--no-cache`` to retain image cache (buildah stuff).
+when destroying an image. Use ``-c|--no-cache`` to retain image cache (buildah stuff) when
+destoying an image.
 
-For image volumes, make sure you have set ``bastille_volumesdir="${bastille_prefix}/volumes``. Bastille
+For image volumes, make sure you have set ``bastille_volumesdir="${bastille_prefix}/volumes"``. Bastille
 will automatically mount any volumes the image specifies at this location unless volumes are specified
 using the ``--volume`` flag during creation, or in ``bastille-compose.yml`` (see below).
 
@@ -124,22 +125,22 @@ An OCI jail is deployed from an OCI compatibale image. For compatible images
 visit `Daemonless Images <https://daemonless.io>`_ or `Appjail Makejails <https://github.com/appjail-makejails>`_.
 These images are prebuilt, and include everything needed to run the application it targets.
 
-First, we must bootstrap an image using the ``bootstrap`` subcommamd.
+First, we must bootstrap an image using the ``bootstrap`` subcommand.
 
-To bootstrap navidrome from daemonless.io, we can the following command:
+To bootstrap navidrome from daemonless.io, run the following command:
 
 .. code-block:: shell
 
-  bastille bootstrap ghcr.io/daemonless/navidrome``
+  bastille bootstrap ghcr.io/daemonless/navidrome
 
-This will fetch the image and extract the becessary components.
+This will fetch the image and extract the necessary components.
 Use ``bastille list images`` to see bootstrapped images.
 
-Next, create your jail using the following command:
+Next, create your jail:
 
 .. code-block:: shell
 
-  bastille create -O navidrome-jail ghcr.io/daemonless/navidrome 10.1.1.2 bastille0``
+  bastille create -O navidrome-jail ghcr.io/daemonless/navidrome 10.1.1.2 bastille0
   
 Notice that instead of giving a release, we pass the image name. If no tag is
 specified, Bastille will default to using the ``:latest`` tag. This is true on

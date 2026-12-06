@@ -48,4 +48,4 @@ For a list of supported annotations, see the ``up`` subcommand documentation.
 .. code-block:: shell
 
   ishmael ~ # bastille down help
-  Usage: bastille down [option(s)]"
+  Usage: bastille down [option(s)]

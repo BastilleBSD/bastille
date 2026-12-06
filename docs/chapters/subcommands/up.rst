@@ -89,7 +89,7 @@ will also forward them to that jail.
 .. code-block:: shell
 
   ishmael ~ # bastille up help
-  Usage: bastille up [option(s)]"
+  Usage: bastille up [option(s)]
 
       Options:
 

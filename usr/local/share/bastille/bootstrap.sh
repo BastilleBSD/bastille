@@ -188,7 +188,7 @@ bootstrap_directories() {
         elif [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
             if checkyesno bastille_zfs_enable; then
                 if [ -n "${bastille_zfs_zpool}" ]; then
-                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}/${IMAGE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE_DIR}"
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}/${IMAGE_DIR}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE_DIR}"
                 fi
            else
                mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}"
