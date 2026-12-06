@@ -42,6 +42,8 @@ ARG TAGS
 ARG TEMPLATE_URL
 ARG TEMPLATE_TEMPLATE
 
+ARG IMAGE
+
 # *****************
 # ***** Setup *****
 # *****************
