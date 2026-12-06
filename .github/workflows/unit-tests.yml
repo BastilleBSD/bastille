@@ -10,13 +10,14 @@ on:
 jobs:
   test:
     #if: ${{ github.event.pull_request.base.ref == 'master' }}
-    name: Unit Tests - VM ${{ matrix.vm }}
+    name: Unit Tests - VM ${{ matrix.name }}
     runs-on: ubuntu-latest
 
     strategy:
       matrix:
         include:
           - name: ZFS Tests
+            release: "15.1-zfs"
             test: |
               ifconfig
               mkdir /temp
@@ -29,6 +30,7 @@ jobs:
               pkg install -y buildah jq
               rocinante template zfs-tests/init
           - name: UFS Tests
+            release: "15.1"
             test: |
               ifconfig
               mkdir /temp
@@ -48,6 +50,7 @@ jobs:
       - name: Run test in FreeBSD VM
         uses: vmactions/freebsd-vm@v1
         with:
+          release: ${{ matrix.release }}
           usesh: true
 
           prepare: |
