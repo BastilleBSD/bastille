@@ -535,8 +535,8 @@ create_jail() {
         fi
 
         # Copy image to jail root
-        mkdir -p "${bastille_jail_path}"
         mkdir -p "${bastille_jail_path}/dev"
+        [ -f "${bastille_jail_fstab}" ] || touch "${bastille_jail_fstab}"
         cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/." "${bastille_jail_path}/"
 
         # Configure volume mounts
@@ -571,12 +571,8 @@ create_jail() {
         fi
 
         # Create rc.conf and resolv.conf
-        if [ ! -f "${bastille_jail_path}/etc/rc.conf" ]; then
-            touch "${bastille_jail_path}/etc/rc.conf"
-        fi
-        if [ ! -f "${bastille_jail_path}/etc/resolv.conf" ]; then
-            touch "${bastille_jail_path}/etc/resolv.conf"
-        fi
+        [ -f "${bastille_jail_rc_conf}" ] || touch "${bastille_jail_rc_conf}"
+        [ -f "${bastille_jail__resolv_conf}" ] || touch "${bastille_jail__resolv_conf}"
     fi
 
     if [ "${EMPTY_JAIL}" -eq 0 ] && [ "${LINUX_JAIL}" -eq 0 ] && [ "${OCI_JAIL}" -eq 0 ]; then
