@@ -39,6 +39,7 @@ jobs:
               git clone https://github.com/BastilleBSD/bastille.git
               cd bastille && make install
               pkg install -y buildah jq
+              sed -i '' 's/^driver = \"zfs\"/driver = \"vfs\"/' /usr/local/etc/containers/storage.conf
               rocinante template ufs-tests/init
 
     steps:

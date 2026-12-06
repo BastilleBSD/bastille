@@ -1,4 +1,4 @@
-# unit-tests/bootstrap-template
+# unit-tests/bootstrap-image
 
 ARG OPTIONS
 ARG IMAGE
