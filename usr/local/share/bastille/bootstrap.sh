@@ -307,7 +307,7 @@ validate_image() {
     IMAGE_DIR="$(echo ${IMAGE} | sed 's%\/%_%g')"
 
     # Verify image existence (needed for cleanup)
-    if [ ! -d "${bastille_imagesdir}/${IMAGE}" ]; then
+    if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
         FIRST_RUN=1
     fi
 }
