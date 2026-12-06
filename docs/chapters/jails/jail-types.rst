@@ -118,6 +118,12 @@ using the ``--volume`` flag during creation, or in ``bastille-compose.yml`` (see
 
 Supported container repositories are currently ``ghcr.io`` and ``docker.io``.
 
+.. attention::
+
+   The default storage driver for buildah is zfs. If you are using UFS, set
+   ``driver = "vfs"`` in ``/usr/local/etc/containers/storage.conf``.
+
+
 Creating an OCI Jail
 ^^^^^^^^^^^^^^^^^^^^
 
