@@ -39,7 +39,7 @@ jobs:
               git clone https://github.com/BastilleBSD/bastille.git
               cd bastille && make install
               pkg install -y buildah jq
-              export STORAGE_DRIVER=overlay
+              export STORAGE_DRIVER=vfs
               rocinante template ufs-tests/init
 
     steps:
