@@ -42,6 +42,8 @@ ARG TAGS="prod,dev"
 ARG TEMPLATE_URL=https://github.com/BastilleBSD/templates.git
 ARG TEMPLATE_TEMPLATE=www/nginx
 
+ARG IMAGE="ghcr.io/daemonless/audiobookshelf"
+
 INCLUDE ufs-tests/master --arg JAIL=${JAIL} \
                          --arg RELEASE=${RELEASE} \
                          --arg IP=${IP} \
@@ -71,4 +73,5 @@ INCLUDE ufs-tests/master --arg JAIL=${JAIL} \
                          --arg RENAME_NEW_JAIL=${RENAME_NEW_JAIL} \
                          --arg TAGS=${TAGS} \
                          --arg TEMPLATE_URL=${TEMPLATE_URL} \
-                         --arg TEMPLATE_TEMPLATE=${TEMPLATE_TEMPLATE}
+                         --arg TEMPLATE_TEMPLATE=${TEMPLATE_TEMPLATE} \
+                         --arg IMAGE=${IMAGE}

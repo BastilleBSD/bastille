@@ -137,3 +137,10 @@ INCLUDE unit-tests/tags --arg JAIL=${JAIL} --arg RELEASE=${RELEASE} --arg IP=${I
 
 INCLUDE unit-tests/bootstrap-template --arg TEMPLATE_URL=${TEMPLATE_URL}
 INCLUDE unit-tests/template --arg JAIL=${JAIL} --arg RELEASE=${RELEASE} --arg IP=${IP} --arg INTERFACE=${INTERFACE} --arg TEMPLATE=${TEMPLATE_TEMPLATE}
+
+# *****************
+# ***** Image *****
+# *****************
+
+INCLUDE unit-tests/bootstrap-release --arg RELEASE=${IMAGE}
+INCLUDE unit-tests/create-oci --arg JAIL=${JAIL} --arg RELEASE=${IMAGE} --arg IP=${IP} --arg INTERFACE=${INTERFACE}
