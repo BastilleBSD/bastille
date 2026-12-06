@@ -217,6 +217,7 @@ jail_update() {
             fi
             info 1 "\n[${TARGET}]:"
             cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/*" "${bastille_jailsdir}/${jailname}/root/"
+            sysrc -f "${bastille_jailsdir}/${jailname}/settings.conf" image_version="${NEW_IMAGE_VERSION}" >/dev/null 2>&1
             UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
             if [ -n "${UPDATED_RELEASE}" ]; then
                 bastille config ${TARGET} set osrelease ${UPDATED_RELEASE} >/dev/null 2>/dev/null
@@ -561,6 +562,8 @@ image_update() {
     if [ "${OLD_IMAGE_MANIFEST}" = "${NEW_IMAGE_MANIFEST}" ]; then
         info 1 "\nImage is on latest version: ${IMAGE}"
     else
+        NEW_IMAGE_VERSION="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
+        echo "${NEW_IMAGE_VERSION}" > "${bastille_imagesdir}/${IMAGE_DIR}/version"
         info 1 "\nImage updated: ${IMAGE}"
     fi
 }

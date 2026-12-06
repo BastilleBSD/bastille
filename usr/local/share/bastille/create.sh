@@ -485,8 +485,6 @@ create_jail() {
     ######################
     if [ "${OCI_JAIL}" -eq 1 ]; then
 
-        info 1 "\nCreating an ocijail..."
-
         oci_image_version="$(cat ${bastille_imagesdir}/${IMAGE_DIR}/version)"
         oci_env_file="${bastille_jailsdir}/${NAME}/env"
         oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint")"
@@ -501,6 +499,12 @@ create_jail() {
         oci_puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PUID 2>/dev/null)"
         oci_pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PGID 2>/dev/null)"
  
+        if [ "${oci_os}" != "freebsd" ] && [ "${VNET_JAIL}" -eq 1 ]; then
+            error_exit "[ERROR]: Using VNET with Linux images is not supported."
+        fi
+
+        info 1 "\nCreating an ocijail..."
+
         if [ -n "${OPT_OCI_ENV}" ]; then
             if [ -n "${oci_env}" ]; then
                 oci_env="$(printf '%s\n%s' "${oci_env}" "${OPT_OCI_ENV}")"
@@ -1133,9 +1137,6 @@ elif [ "${VNET_JAIL_PASSTHROUGH}" -eq 1 ] && [ -n "${OPT_MAC_TYPE}" ]; then
 # Don't allow OPT_OCI_ENV withouth OCI_JAIL
 elif [ -n "${OPT_OCI_ENV}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
     error_exit "[ERROR]: [-e|--env] can only be used with [-O|--oci]."
-# Dont't allow OCI_OS_TYPE without OCI_JAIL
-elif [ -n "${OPT_OCI_OS}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
-    error_exit "[ERROR]: [--os] can only be used with [-O|--oci]."
 # Dont't allow OPT_DATA_PATH without OCI_JAIL
 elif [ -n "${OPT_DATA_PATH}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
     error_exit "[ERROR]: [--data-path] can only be used with [-O|--oci]."
@@ -1173,7 +1174,7 @@ else
     fi
 fi
 
-info 1 "\nCreating jail: ${NAME}..."
+info 1 "\nCreating jail: ${NAME}"
 
 # Validate jail name
 if [ -n "${NAME}" ]; then
