@@ -1,0 +1,6 @@
+# unit-tests/bootstrap-template
+
+ARG OPTIONS
+ARG IMAGE
+
+INCLUDE core/bootstrap-release --arg OPTIONS=${OPTIONS} --arg RELEASE=${IMAGE}

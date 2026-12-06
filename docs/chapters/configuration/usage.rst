@@ -19,7 +19,7 @@ run ``bastille create --help``.
     bastille [option(s)] COMMAND [option(s)] TARGET ARGS
 
   Available Commands:
-    bootstrap   Bootstrap a release or template(s).
+    bootstrap   Bootstrap release(s), template(s) and image(s).
     clone       Clone an existing jail.
     cmd         Execute command(s) inside jail(s).
     config      Get, set, add or remove properties from jail(s).
@@ -27,7 +27,8 @@ run ``bastille create --help``.
     convert     Convert a jail from thin to thick; convert a jail to a custom release.
     cp          Copy file(s)/directorie(s) from host to jail(s).
     create      Create a jail.
-    destroy     Destroy jail(s) or release(s).
+    destroy     Destroy jail(s), release(s) and image(s).
+    down        Destroy an OCI jail stack from a bastille-compose.yml file.
     edit        Edit jail configuration files (advanced).
     etcupdate   Update /etc for jail(s).
     export      Export a jail.
@@ -56,7 +57,7 @@ run ``bastille create --help``.
     tags        Manage tags for jail(s).
     template    Apply templates to jail(s).
     top         Process viewer. See top(1).
-    up          Deploy an OCI jail from a bastille-compose.yml file.
+    up          Deploy an OCI jail stack from a bastille-compose.yml file.
     umount      Unmount file(s)/directorie(s) from jail(s).
     update      Update a jail or release.
     upgrade     Upgrade a jail to new release.

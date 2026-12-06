@@ -93,6 +93,12 @@ jail_check() {
     # Check if the jail is thick and is running
     set_target_single "${TARGET}"
 
+    # Check for OCI jail
+    if [ -f "${bastille_jailsdir}/${TARGET}/env" ]; then
+        JAIL_PLATFORM_OS="OCI"
+        return
+    fi
+
     check_target_is_running "${TARGET}" || if [ "${AUTO}" -eq 1 ]; then
         bastille start "${TARGET}"
     else
@@ -174,16 +180,65 @@ jail_update() {
         hbsd-update \
         -j "${jailname}" \
         -c "${hbsd_update_conf}"
+
+    elif [ "${JAIL_PLATFORM_OS}" = "OCI" ]; then
+
+        local jailname="${TARGET}"
+        IMAGE="$(sysrc -f ${bastille_jailsdir}/${jailname}/settings.conf -n image)"
+        IMAGE_VERSION="$(sysrc -f ${bastille_jailsdir}/${jailname}/settings.conf -n image_version)"
+        IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
+
+        # Validate necessary packages
+        for dep in buildah jq; do
+            if ! command -v "${dep}" >/dev/null 2>&1; then
+                error_exit "[ERROR]: OCI images require package: ${dep}"
+            fi
+        done
+
+        if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+            error_exit "[ERROR]: Image not found: ${IMAGE}"
+        fi
+
+        if ! bastille -q update "${IMAGE}" >/dev/null 2>/dev/null; then
+            error_exit "[ERROR]: Failed to update image: ${IMAGE}"
+        fi
+
+        NEW_IMAGE_VERSION="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
+
+        if [ "${IMAGE_VERSION}" = "${NEW_IMAGE_VERSION}" ]; then
+            info 1 "\nNo updates available."
+        else
+            check_target_is_running "${TARGET}" || if [ "${AUTO}" -eq 1 ]; then
+                bastille start "${TARGET}"
+            else
+                info 1 "\n[${TARGET}]:"
+                error_notify "Jail is not running."
+                error_exit "Use [-a|--auto] to auto-start the jail."
+            fi
+            info 1 "\n[${TARGET}]:"
+            cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/*" "${bastille_jailsdir}/${jailname}/root/"
+            sysrc -f "${bastille_jailsdir}/${jailname}/settings.conf" image_version="${NEW_IMAGE_VERSION}" >/dev/null 2>&1
+            UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
+            if [ -n "${UPDATED_RELEASE}" ]; then
+                bastille config ${TARGET} set osrelease ${UPDATED_RELEASE} >/dev/null 2>/dev/null
+            fi
+            if [ "${AUTO}" -eq 1 ]; then
+                bastille start "${jailname}"
+            fi
+            info 1 "\nJail updated: ${jailname}"
+        fi
     fi
 
     # Update release version (including patch level)
-    UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
-    if [ "${OLD_RELEASE}" != "${UPDATED_RELEASE}" ]; then
-        bastille config ${TARGET} set osrelease ${UPDATED_RELEASE} >/dev/null 2>/dev/null
-        info 1 "\nUpdate complete: ${OLD_RELEASE} > ${UPDATED_RELEASE}\n"
-    else
-        info 1 "\nNo updates available.\n"
-    fi
+    if [ "${JAIL_PLATFORM_OS}" != "OCI" ]; then
+        UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
+        if [ "${OLD_RELEASE}" != "${UPDATED_RELEASE}" ]; then
+            bastille config ${TARGET} set osrelease ${UPDATED_RELEASE} >/dev/null 2>/dev/null
+            info 1 "\nUpdate complete: ${OLD_RELEASE} > ${UPDATED_RELEASE}\n"
+        else
+            info 1 "\nNo updates available.\n"
+        fi
+    fi    
 }
 
 jail_update_pkgbase() {
@@ -475,6 +530,44 @@ templates_update() {
     fi
 }
 
+image_check() {
+    
+    IMAGE="${NAME_VERIFY}"
+
+    # Validate release existence
+    if ! echo "${IMAGE}" | grep -q ":"; then
+        IMAGE="${IMAGE}:latest"
+    fi
+    IMAGE_DIR="$(echo ${IMAGE} | sed 's%/%_%g')"
+    if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+        error_exit "[ERROR]: Image not found: ${IMAGE}"
+    fi
+}
+
+image_update() {
+
+    # Validate necessary packages
+    for dep in buildah jq; do
+        if ! command -v "${dep}" >/dev/null 2>&1; then
+            error_exit "[ERROR]: OCI images require package: ${dep}"
+        fi
+    done
+
+    OCI_OS="$(cat ${bastille_imagesdir}/${IMAGE_DIR}/os)"
+    OLD_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" inspect --type image --format '{{.FromImageID}}' "${IMAGE}")"
+    if ! buildah --root "${bastille_cachedir}/images" pull --policy=ifnewer --os="${OCI_OS}" "${IMAGE}"; then
+        error_exit "[ERROR]: Failed to pull image: ${IMAGE}"
+    fi
+    NEW_IMAGE_MANIFEST="$(buildah --root "${bastille_cachedir}/images" inspect --type image --format '{{.FromImageID}}' "${IMAGE}")"
+    if [ "${OLD_IMAGE_MANIFEST}" = "${NEW_IMAGE_MANIFEST}" ]; then
+        info 1 "\nImage is on latest version: ${IMAGE}"
+    else
+        NEW_IMAGE_VERSION="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
+        echo "${NEW_IMAGE_VERSION}" > "${bastille_imagesdir}/${IMAGE_DIR}/version"
+        info 1 "\nImage updated: ${IMAGE}"
+    fi
+}
+
 # Set needed variables for pkgbase
 HW_MACHINE_ARCH="$(sysctl hw.machine_arch | awk '{ print $2 }')"
 
@@ -484,6 +577,11 @@ UPDATE_TARGET=""
 case "${TARGET}" in
     templates|TEMPLATES)
         UPDATE_TARGET="TEMPLATES"
+        ;;
+    *ghcr.io*|*docker.io*)
+        PLATFORM_OS="OCI"
+        NAME_VERIFY="${TARGET}"
+        UPDATE_TARGET="IMAGE"
         ;;
     */*)
         BASTILLE_TEMPLATE="${TARGET}"
@@ -530,7 +628,7 @@ if [ "${PLATFORM_OS}" = "MidnightBSD" ] || [ -f "/bin/midnightbsd-version" ]; th
 fi
 
 # Update
-case ${UPDATE_TARGET} in
+case "${UPDATE_TARGET}" in
     TEMPLATE)
         template_update
         ;;
@@ -539,12 +637,17 @@ case ${UPDATE_TARGET} in
         ;;
     RELEASE)
         release_check
-        info 1 "\nAttempting to update release: ${TARGET}"
+        info 1 "\nUpdating release: ${TARGET}"
         if [ "${PKGBASE}" -eq 1 ]; then
             release_update_pkgbase
         else
             release_update
         fi
+        ;;
+    IMAGE)
+        image_check
+        info 1 "\nUpdating image: ${TARGET}"
+        image_update
         ;;
     JAIL)
         jail_check
@@ -555,6 +658,6 @@ case ${UPDATE_TARGET} in
         fi
         ;;
     *)
-        error_exit "[ERROR]: Unknown update target."
+        error_exit "[ERROR]: Unknown update target: ${UPDATE_TARGET}"
         ;;
 esac

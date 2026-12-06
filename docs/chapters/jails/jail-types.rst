@@ -102,14 +102,21 @@ inside jails.
 Getting Started
 ^^^^^^^^^^^^^^^
 
-To get started with OCI jails, make sure you have ``bastille_volumesdir="${bastille_prefix}/volumes"`` in
-your config file. Alternatively, you can choose to use a ``bastille-compose.yml`` file, or pass any needed
-volumes using the ``--volume`` flag during creation.
+To get started with OCI jails, make sure you have ``bastille_imagesdir="${bastille_prefix}/images"``
+in your config file.
 
-You will also need to install the ``buildah`` and ``jq`` packages. Run ``pkg install buildah jq``.
-These packages help us fetch the images and extract the necessary arguements to run it, such as
+You will also need to install the ``buildah`` and ``jq`` packages. Run ``pkg install -y buildah jq``.
+These packages help us fetch the images and extract the necessary components to run it, such as
 the ``entrypoint``, ``volumes``, ``cmd`` and ``stop signal``. The images are stored
-in ``${bastille_cachedir}/oci``.
+in ``${bastille_imagesdir}``. Image cache uses ``${bastille_cachedir}/images``. Keep this in mind
+when destroying an image. Use ``-c|--no-cache`` to retain image cache (buildah stuff) when
+destoying an image.
+
+For image volumes, make sure you have set ``bastille_volumesdir="${bastille_prefix}/volumes"``. Bastille
+will automatically mount any volumes the image specifies at this location unless volumes are specified
+using the ``--volume`` flag during creation, or in ``bastille-compose.yml`` (see below).
+
+Supported container repositories are currently ``ghcr.io`` and ``docker.io``.
 
 Creating an OCI Jail
 ^^^^^^^^^^^^^^^^^^^^
@@ -118,18 +125,28 @@ An OCI jail is deployed from an OCI compatibale image. For compatible images
 visit `Daemonless Images <https://daemonless.io>`_ or `Appjail Makejails <https://github.com/appjail-makejails>`_.
 These images are prebuilt, and include everything needed to run the application it targets.
 
-It is not necessary to run ``bastille bootstrap`` to obtain any kind of release
-for an OCI jail. OCI jails simply start the image using its ``entrypoint``. We
-simply use an image URL instead of a release base when creating a jail.
+First, we must bootstrap an image using the ``bootstrap`` subcommand.
 
-To install navidrome from daemonless.io, we can the following command:
+To bootstrap navidrome from daemonless.io, run the following command:
 
 .. code-block:: shell
 
-  bastille create -O navidrome-jail ghcr.io/daemonless/navidrome 10.1.1.2 bastille0``
-  
-This will fetch the latest image, copy the contents to the jail root, and start it inside the jail.
+  bastille bootstrap ghcr.io/daemonless/navidrome
 
+This will fetch the image and extract the necessary components.
+Use ``bastille list images`` to see bootstrapped images.
+
+Next, create your jail:
+
+.. code-block:: shell
+
+  bastille create -O navidrome-jail ghcr.io/daemonless/navidrome 10.1.1.2 bastille0
+  
+Notice that instead of giving a release, we pass the image name. If no tag is
+specified, Bastille will default to using the ``:latest`` tag. This is true on
+any command that targets an image.
+
+Bastille will not automatically forward any ports, except when using the ``up`` subcommand.
 It is also possible to run these images inside a VNET jail, in which case you will not need
 to forward any ports. Simply supply ``-V|--vnet`` or ``-B|--bridge`` as a create flag.
 
@@ -141,33 +158,13 @@ specify them, we can run the following command:
 
   bastille create -O \
                   --volume /host/navidrome/music /music \
-				  --volume /host/navidrome/config /config \
-				  navidrome ghcr.io/daemonless/navidrome:latest \
-				  15.1-RELEASE \
-				  10.1.1.2 \
-				  bastille0
+				          --volume /host/navidrome/config /config \
+				          navidrome ghcr.io/daemonless/navidrome:latest \
+        				  10.1.1.2 \
+				          bastille0
 
 This will mount the volumes into the jail, using the specified host path. Be sure to check image
 documenttion to see which volumes need to be mounted if you choose to mount them manually.
-
-How it Works
-^^^^^^^^^^^^
-
-Bastille handles OCI jails by first pulling the image using ``buildah``, then extracting every necessary
-piece of information using ``jq``. This includes the entrypoint, cmd, stop signal, env variables, volumes,
-labels and others. These are all stored inside ``${bastille_jailsdir}${jail}/container`` for future reference.
-The ``env`` file used for the jail environment however, is stored at ``${bastille_jailsdir}/${jail}/env``.
-
-Bastille then builds an ``exec.poststart`` command that will start the image (after the jail is started) using
-its entrypoint, cmd, and working directory. It also builds an ``exec.prestop`` command that will stop the
-image before stopping the actual jail containg the image.
-
-Any volumes specified are added to the jails ``fstab`` file. 
-
-If you need to forward any ports, you must run ``bastille rdr`` for the given port, or use ``bastille up``.
-See :doc:`/chapters/subcommand/up`
-
-Supported container repositories are currently ``ghcr.io`` and ``docker.io``.
 
 Environment
 ^^^^^^^^^^^
@@ -185,13 +182,11 @@ For example, to deploy Opencloud, we can run the following command:
                   10.1.1.3 \
                   bastille0
 
-This will create our jail, copy the image to the root, and start it using our supplied variables (in addition
+This will create our jail, and start it using our supplied variables (in addition
 to any variable the image itself supplied).
 
 If you need to add more, you can run ``bastille edit myjail env`` to edit the ``env`` file used for that specific jail.
-
-The ``env`` file at the root of the jail is sourced before staring the jail, so any variables get passed into
-it and will apply to the OCI image.
+Make sure to restart the jail after.
 
 Volumes
 ^^^^^^^
@@ -202,36 +197,38 @@ image config, and mount them at ``${bastille_volumesdir}/${jail}``. It is import
 if you let Bastille automatically mount the volumes in ``${bastille_volumesdir}``, they will still be there
 when the jail is destroyed. The same applies to volumes mounted using the ``--volumes`` flag.
 
-Updating an Image
-^^^^^^^^^^^^^^^^^
+Updating Jails/Images
+^^^^^^^^^^^^^^^^^^^^^
 
-Since OCI jails is in an experimental stage, updating is not supported yet. If you need an update for an image, simply
-destory and rebuild your jail. Save any ``env`` vars you might need.
-
-Console into an OCI Jail
-^^^^^^^^^^^^^^^^^^^^^^^^
-
-The ``bastille console`` command will not work on the majority of OCI images. If you need to enter an OCI jail, a
-workaround is to run ``bastille cmd TARGET`` without any args. This will open a shell inside the jail. To exit,
-simply run ``exit``.
+To update an OCI jail, run ``bastille update TARGET``. This will first update the image the jail uses
+then update the jail with the new version. Keep in mind that updating a jail will also update the image, but
+updating an image will NOT update a jail built from that image. To update only the
+image, run ``bastille update ghcr.io/daemonless/navidrome`` for example.
 
 Linux Containers
 ^^^^^^^^^^^^^^^^
 
-While it is technically possible to run a Linux container, it is really not supported. Some do work, but because
-Linux containers run off of an entirely different mindset, most will not. In order to create a jail from a Linux
-image, it is necessary to run the command using ``--os linux`` flage. See below:
+While it is technically possible to run a Linux image, it is really not supported. Some do work, but because
+Linux containers run off of an entirely different kernel, most will not. In order to bootstrap a Linux image, use
+the ``--os linux`` flag. See below:
+
+
+.. code-block:: shell
+
+  bastille bootstrap --os linux docker.io/filebrowser/filebrowser
+
+Then create your jail using:
 
 .. code-block:: shell
 
   bastille create -O \
-                  --os linux \
                   filebrowser-linux \
                   docker.io/filebrowser/filebrowser \
                   10.12.12.14 \
                   bastille0
 
-This particular image works without issue.
+This particular image works without issue. Note that you might need to
+run ``bastille setup linux`` for Linux images to work.
 
 Logging
 ^^^^^^^
@@ -239,4 +236,4 @@ Logging
 Bastille saves OCI image logs to ``${bastille_logsdir}/${jail}/oci.log``. Use ``bastille logs jailname oci``
 to view them.
 
-See also :doc:`/chapters/subcommands/up`
+See also :doc:`/chapters/subcommands/up` and :doc:`/chapters/subcommands/down`.

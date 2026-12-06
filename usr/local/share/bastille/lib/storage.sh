@@ -46,11 +46,13 @@ set_bastille_mountpoints() {
         # shellcheck disable=SC2034
         bastille_jailsdir_mountpoint="${bastille_jailsdir}"
         # shellcheck disable=SC2034
+        bastille_logsdir_mountpoint="${bastille_logsdir}"
+        # shellcheck disable=SC2034
         bastille_releasesdir_mountpoint="${bastille_releasesdir}"
         # shellcheck disable=SC2034
         bastille_templatesdir_mountpoint="${bastille_templatesdir}"
         # shellcheck disable=SC2034
-        bastille_logsdir_mountpoint="${bastille_logsdir}"
+        bastille_imagesdir_mountpoint="${bastille_imagesdir}"
         # shellcheck disable=SC2034
         bastille_volumesdir_mountpoint="${bastille_volumesdir}"
         # Add _altroot to *dir* if set
@@ -60,10 +62,11 @@ set_bastille_mountpoints() {
             bastille_backupsdir="${altroot}${bastille_backupsdir}"
             bastille_cachedir="${altroot}${bastille_cachedir}"
             bastille_jailsdir="${altroot}${bastille_jailsdir}"
+            bastille_logsdir="${altroot}${bastille_logsdir}"
             bastille_releasesdir="${altroot}${bastille_releasesdir}"
             bastille_templatesdir="${altroot}${bastille_templatesdir}"
+            bastille_imagesdir="${altroot}${bastille_imagesdir}"
             bastille_volumesdir="${altroot}${bastille_volumesdir}"
-            bastille_logsdir="${altroot}${bastille_logsdir}"
         fi
     fi
 }

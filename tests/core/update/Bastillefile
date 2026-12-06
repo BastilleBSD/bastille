@@ -1,4 +1,4 @@
 ARG OPTIONS
-ARG JAIL
+ARG TARGET
 
-CMD bastille update ${OPTIONS} ${JAIL}
+CMD bastille update ${OPTIONS} ${TARGET}

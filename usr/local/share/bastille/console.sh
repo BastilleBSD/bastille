@@ -91,23 +91,26 @@ for jail in ${JAILS}; do
     LOGIN="$(jexec -l "${jail}" which login)"
     check_fib "${jail}"
 
-    if [ -n "${USER}" ]; then
-        if ${SETFIB} jexec -l "${jail}" id "${USER}" >/dev/null 2>&1; then
-            USER_SHELL="$(${SETFIB} jexec -l "${jail}" getent passwd "${USER}" | cut -d: -f7)"
-            if [ -n "${USER_SHELL}" ]; then
-                if ${SETFIB} jexec -l "${jail}" grep -qwF "${USER_SHELL}" /etc/shells; then
-                    ${SETFIB} jexec -l "${jail}" ${LOGIN} -f "${USER}"
+    if [ -f "${bastille_jailsdir}/${jail}/env" ]; then
+        ${SETFIB} env -i sh -c "set -a; . \"${bastille_jailsdir}/${jail}/env\"; jexec -u root \"${jail}\""
+    else
+        if [ -n "${USER}" ]; then
+            if ${SETFIB} jexec -l "${jail}" id "${USER}" >/dev/null 2>&1; then
+                USER_SHELL="$(${SETFIB} jexec -l "${jail}" getent passwd "${USER}" | cut -d: -f7)"
+                if [ -n "${USER_SHELL}" ]; then
+                    if ${SETFIB} jexec -l "${jail}" grep -qwF "${USER_SHELL}" /etc/shells; then
+                        ${SETFIB} jexec -l "${jail}" ${LOGIN} -f "${USER}"
+                    else
+                        error_exit "[ERROR]: Invalid shell for user: ${USER}"
+                    fi
                 else
-                    error_exit "[ERROR]: Invalid shell for user: ${USER}"
+                    error_exit "[ERROR]: User has no shell: ${USER}"
                 fi
             else
-                error_exit "[ERROR]: User has no shell: ${USER}"
+                error_exit "[ERROR]: Unknown user: ${user}"
             fi
         else
-            error_exit "[ERROR]: Unknown user: ${user}"
+            ${SETFIB} jexec -l "${jail}" ${LOGIN} -f root
         fi
-    else
-        ${SETFIB} jexec -l "${jail}" ${LOGIN} -f root
     fi
-
 done

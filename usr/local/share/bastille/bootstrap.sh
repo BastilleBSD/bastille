@@ -39,6 +39,7 @@ usage() {
 
     Options:
 
+         --os OS       Specify an alternative OS type (OCI images only).
     -p | --pkgbase     Bootstrap using pkgbase (FreeBSD 15.0-RELEASE and above).
     -u | --update      Update the release after bootstrap.
 
@@ -80,32 +81,52 @@ bootstrap_directories() {
     fi
 
     ## ${bastille_cachedir}
-    if [ ! -d "${bastille_cachedir}" ]; then
-        if checkyesno bastille_zfs_enable; then
-            if [ -n "${bastille_zfs_zpool}" ]; then
-                zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache"
-                # Don't create unused/stale cache/RELEASE directory on Linux jails creation.
-                if [ -z "${NOCACHEDIR}" ]; then
-                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${RELEASE}"
-                fi
-            fi
-        else
-            mkdir -p "${bastille_cachedir}"
-            # Don't create unused/stale cache/RELEASE directory on Linux jails creation.
-            if [ -z "${NOCACHEDIR}" ]; then
-                mkdir -p "${bastille_cachedir}/${RELEASE}"
-            fi
-        fi
-    ## create subsequent cache/XX.X-RELEASE datasets
-    elif [ ! -d "${bastille_cachedir}/${RELEASE}" ]; then
-        # Don't create unused/stale cache/RELEASE directory on Linux jails creation.
-        if [ -z "${NOCACHEDIR}" ]; then
+    if [ "${PLATFORM_OS}" = "OCI" ]; then
+        if [ ! -d "${bastille_cachedir}" ]; then
             if checkyesno bastille_zfs_enable; then
                 if [ -n "${bastille_zfs_zpool}" ]; then
-                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${RELEASE}"
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache"
                 fi
             else
-                mkdir -p "${bastille_cachedir}/${RELEASE}"
+                mkdir -p "${bastille_cachedir}"
+            fi
+        elif [ ! -d "${bastille_cachedir}/images" ]; then
+            if checkyesno bastille_zfs_enable; then
+                if [ -n "${bastille_zfs_zpool}" ]; then
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}/images" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/images"
+                fi
+            else
+                mkdir -p "${bastille_cachedir}/images"
+            fi
+        fi
+    else
+        if  [ ! -d "${bastille_cachedir}" ]; then
+            if checkyesno bastille_zfs_enable; then
+                if [ -n "${bastille_zfs_zpool}" ]; then
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache"
+                    # Don't create unused/stale cache/RELEASE directory on Linux jails creation.
+                    if [ "${NOCACHEDIR}" -eq 0 ]; then
+                        zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${RELEASE}"
+                    fi
+                fi
+            else
+                mkdir -p "${bastille_cachedir}"
+                # Don't create unused/stale cache/RELEASE directory on Linux jails creation.
+                if [ "${NOCACHEDIR}" -eq 0 ]; then
+                    mkdir -p "${bastille_cachedir}/${RELEASE}"
+                fi
+            fi
+        ## create subsequent cache/XX.X-RELEASE datasets
+        elif [ ! -d "${bastille_cachedir}/${RELEASE}" ]; then
+            # Don't create unused/stale cache/RELEASE directory on Linux jails creation.
+            if [ "${NOCACHEDIR}" -eq 0 ]; then
+                if checkyesno bastille_zfs_enable; then
+                    if [ -n "${bastille_zfs_zpool}" ]; then
+                        zfs create ${bastille_zfs_options} -o mountpoint="${bastille_cachedir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${RELEASE}"
+                    fi
+                else
+                    mkdir -p "${bastille_cachedir}/${RELEASE}"
+                fi
             fi
         fi
     fi
@@ -154,25 +175,45 @@ bootstrap_directories() {
         fi
     fi
 
-    ## ${bastille_releasesdir}
-    if [ ! -d "${bastille_releasesdir}" ]; then
-        if checkyesno bastille_zfs_enable; then
-            if [ -n "${bastille_zfs_zpool}" ]; then
-                zfs create ${bastille_zfs_options} -o mountpoint="${bastille_releasesdir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases"
-                zfs create ${bastille_zfs_options} -o mountpoint="${bastille_releasesdir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${RELEASE}"
+    ## ${bastille_releasesdir} ${bastille_imagesdir}
+    if [ "${PLATFORM_OS}" = "OCI" ]; then
+        if [ ! -d "${bastille_imagesdir}" ]; then
+            if checkyesno bastille_zfs_enable; then
+                if [ -n "${bastille_zfs_zpool}" ]; then
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images"
+                fi
+            else
+                mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}"
             fi
-        else
-            mkdir -p "${bastille_releasesdir}/${RELEASE}"
+        elif [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+            if checkyesno bastille_zfs_enable; then
+                if [ -n "${bastille_zfs_zpool}" ]; then
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_imagesdir_mountpoint}/${IMAGE_DIR}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE_DIR}"
+                fi
+           else
+               mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}"
+           fi
         fi
-    ## create subsequent releases/XX.X-RELEASE datasets
-    elif [ ! -d "${bastille_releasesdir}/${RELEASE}" ]; then
-        if checkyesno bastille_zfs_enable; then
-            if [ -n "${bastille_zfs_zpool}" ]; then
-                zfs create ${bastille_zfs_options} -o mountpoint="${bastille_releasesdir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${RELEASE}"
+    else
+        if [ ! -d "${bastille_releasesdir}" ]; then
+            if checkyesno bastille_zfs_enable; then
+                if [ -n "${bastille_zfs_zpool}" ]; then
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_releasesdir_mountpoint}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases"
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_releasesdir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${RELEASE}"
+                fi
+            else
+                mkdir -p "${bastille_releasesdir}/${RELEASE}"
             fi
-       else
-           mkdir -p "${bastille_releasesdir}/${RELEASE}"
-       fi
+        ## create subsequent releases/XX.X-RELEASE datasets
+        elif [ ! -d "${bastille_releasesdir}/${RELEASE}" ]; then
+            if checkyesno bastille_zfs_enable; then
+                if [ -n "${bastille_zfs_zpool}" ]; then
+                    zfs create ${bastille_zfs_options} -o mountpoint="${bastille_releasesdir_mountpoint}/${RELEASE}" "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${RELEASE}"
+                fi
+           else
+               mkdir -p "${bastille_releasesdir}/${RELEASE}"
+           fi
+        fi
     fi
 }
 
@@ -184,22 +225,28 @@ cleanup_directories() {
     fi
 
     # Cleanup on failed bootstrap
-    if checkyesno bastille_zfs_enable; then
-        if [ -n "${bastille_zfs_zpool}" ]; then
-            if zfs list "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${RELEASE}" >/dev/null 2>/dev/null; then
-                zfs destroy "${bastille_zfs_zpool:?}/${bastille_zfs_prefix:?}/cache/${RELEASE}"
-            fi
-            if zfs list "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${RELEASE}" >/dev/null 2>/dev/null; then
-                zfs destroy "${bastille_zfs_zpool:?}/${bastille_zfs_prefix:?}/releases/${RELEASE}"
+    if [ "${PLATFORM_OS}" = "OCI" ]; then
+        if [ -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
+            rm -rf "${bastille_imagesdir:?}/${IMAGE_DIR}"
+        fi
+    else
+        if checkyesno bastille_zfs_enable; then
+            if [ -n "${bastille_zfs_zpool}" ]; then
+                if zfs list "${bastille_zfs_zpool}/${bastille_zfs_prefix}/cache/${RELEASE}" >/dev/null 2>/dev/null; then
+                    zfs destroy "${bastille_zfs_zpool:?}/${bastille_zfs_prefix:?}/cache/${RELEASE}"
+                fi
+                if zfs list "${bastille_zfs_zpool}/${bastille_zfs_prefix}/releases/${RELEASE}" >/dev/null 2>/dev/null; then
+                    zfs destroy "${bastille_zfs_zpool:?}/${bastille_zfs_prefix:?}/releases/${RELEASE}"
+                fi
             fi
         fi
-    fi
-    if [ -d "${bastille_cachedir}/${RELEASE}" ]; then
         if [ -d "${bastille_cachedir}/${RELEASE}" ]; then
-            rm -rf "${bastille_cachedir:?}/${RELEASE}"
-        fi
-        if [ -d "${bastille_releasesdir}/${RELEASE}" ]; then
-            rm -rf "${bastille_releasesdir:?}/${RELEASE}"
+            if [ -d "${bastille_cachedir}/${RELEASE}" ]; then
+                rm -rf "${bastille_cachedir:?}/${RELEASE}"
+            fi
+            if [ -d "${bastille_releasesdir}/${RELEASE}" ]; then
+                rm -rf "${bastille_releasesdir:?}/${RELEASE}"
+            fi
         fi
     fi
 }
@@ -243,6 +290,24 @@ validate_release() {
 
     # Verify release existence (needed for cleanup)
     if [ ! -d "${bastille_releasesdir}/${RELEASE}" ]; then
+        FIRST_RUN=1
+    fi
+}
+
+validate_image() {
+
+    info 1 "\nBootstrapping ${PLATFORM_OS} image: ${IMAGE}"
+
+    # Validate image tag (default to latest)
+    if ! echo "${IMAGE}" | grep -q ":"; then
+        IMAGE="${IMAGE}:latest"
+    fi
+
+    # Set IMAGE_DIR
+    IMAGE_DIR="$(echo ${IMAGE} | sed 's%\/%_%g')"
+
+    # Verify image existence (needed for cleanup)
+    if [ ! -d "${bastille_imagesdir}/${IMAGE}" ]; then
         FIRST_RUN=1
     fi
 }
@@ -529,27 +594,161 @@ bootstrap_template() {
     fi
 }
 
+bootstrap_image() {
+
+        # Validate necessary packages
+        for dep in buildah jq; do
+            if ! command -v "${dep}" >/dev/null 2>&1; then
+                error_exit "[ERROR]: OCI images require package: ${dep}"
+            fi
+        done
+
+        info 1 "\nPulling image: ${IMAGE}"
+
+        if ! buildah --root "${bastille_cachedir}/images" pull --policy=ifnewer --os="${OCI_OS}" "${IMAGE}"; then
+            error_notify "[ERROR]: Failed to pull image: ${IMAGE}"
+            ERRORS=$((ERRORS + 1))
+            return 1
+        fi
+
+        local container="$(buildah --root "${bastille_cachedir}/images" from "${IMAGE}")"
+        if [ -z "${container}" ]; then
+            error_notify "[ERROR]: Failed to load image: ${IMAGE}"
+            ERRORS=$((ERRORS + 1))
+            return 1
+        fi
+
+        local mount="$(buildah --root "${bastille_cachedir}/images" mount "${container}")"
+        if [ -z "${mount}" ] || [ ! -d "${mount}" ]; then
+            buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
+            ERRORS=$((ERRORS + 1))
+            return 1
+        fi
+
+        info 1 "\nExtracting image..."
+        mkdir -p "${bastille_imagesdir}/${IMAGE_DIR}/root"
+        if ! cp -af "${mount}"/* "${bastille_imagesdir}/${IMAGE_DIR}/root/"; then
+            buildah --root "${bastille_cachedir}/images" umount "${container}" >/dev/null 2>&1
+            buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
+            error_notify "[ERROR]: Failed to extract image: ${IMAGE}"
+            ERRORS=$((ERRORS + 1))
+            return 1
+        fi
+
+        info 1 "\nReading image config..."
+
+        # Extract json config
+        local json="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}")"
+
+        # Set version
+        local version="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
+        if [ "${version}" = "null" ]; then
+            version=""
+        fi
+        echo "${version}" > "${bastille_imagesdir}/${IMAGE_DIR}/version"
+
+        # Set entrypoint
+        local entrypoint="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Entrypoint')"
+        if [ "${entrypoint}" = "null" ]; then
+            entrypoint=""
+        else
+            entrypoint="$(printf "%s\n" "${entrypoint}" | jq -r 'if type == "array" then join(" ") else .[] end')"
+        fi
+        echo "${entrypoint}" > "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint"
+
+        # Set cmd
+        local cmd="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Cmd')"
+        if [ "${cmd}" = "null" ]; then
+            cmd=""
+        else
+            cmd="$(printf "%s\n" "${cmd}" | jq -r 'if type == "array" then join(" ") else .[] end')"
+        fi
+        echo "${cmd}" > "${bastille_imagesdir}/${IMAGE_DIR}/cmd"
+
+        # Set stopsignal
+        local stop_signal="$(printf '%s' "${json}" | jq -r '.OCIv1.config.StopSignal')"
+        if [ "${stop_signal}" = "null" ]; then
+            stop_signal="SIGTERM"
+        fi
+        echo "${stop_signal}" > "${bastille_imagesdir}/${IMAGE_DIR}/stopsignal"
+
+        # Set workingdir
+        local workingdir="$(printf '%s' "${json}" | jq -r '.OCIv1.config.WorkingDir')"
+        if [ "${workingdir}" = "null" ]; then
+            workingdir="/"
+        fi
+        echo "${workingdir}" > "${bastille_imagesdir}/${IMAGE_DIR}/workingdir"
+
+        # Set env
+        local env="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Env')"
+        if [ "${env}" = "null" ]; then
+            env=""
+        else
+            env="$(printf "%s\n" "${env}" | jq -r '.[]')"
+        fi
+        echo "${env}" > "${bastille_imagesdir}/${IMAGE_DIR}/env"
+
+        # Set ports
+        local ports="$(printf '%s' "${json}" | jq -r '.OCIv1.config.ExposedPorts')"
+        if [ "${ports}" = "null" ] || [ "${ports}" = "{}" ]; then
+            ports=""
+        else
+            ports="$(printf "%s\n" "${ports}" | jq -r 'keys_unsorted[]')"
+        fi
+        echo "${ports}" > "${bastille_imagesdir}/${IMAGE_DIR}/ports"
+
+        # Set volumes
+        local volumes="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Volumes')"
+        if [ "${volumes}" = "null" ] || [ "${volumes}" = "{}" ]; then
+            volumes=""
+        else
+            volumes="$(printf "%s\n" "${volumes}" | jq -r 'keys_unsorted[]')"
+        fi
+        echo "${volumes}" > "${bastille_imagesdir}/${IMAGE_DIR}/volumes"
+
+        # Set labels
+        local labels="$(printf '%s' "${json}" | jq -r '.OCIv1.config.Labels')"
+        if [ "${labels}" = "null" ] || [ "${labels}" = "{}" ]; then
+            labels=""
+        else
+            labels="$(printf "%s\n" "${labels}" | jq -r 'to_entries[] | "\(.key)=\(.value)"')"
+        fi
+        echo "${labels}" > "${bastille_imagesdir}/${IMAGE_DIR}/labels"
+
+        # Set OS type
+        echo "${OCI_OS}" > "${bastille_imagesdir}/${IMAGE_DIR}/os"
+
+        # Unmount and remove container (image stays)
+        buildah --root "${bastille_cachedir}/images" umount "${container}" > /dev/null 2>&1
+        buildah --root "${bastille_cachedir}/images" rm "${container}" > /dev/null 2>&1
+}
+
 # Handle options
 PKGBASE=0
 OPT_UPDATE=0
+OCI_OS="freebsd"
 while [ "$#" -gt 0 ]; do
     case "${1}" in
         -h|--help|help)
             usage
             ;;
-        -u|--update)
-            OPT_UPDATE=1
-            shift
+        --os)
+            OCI_OS="${2}"
+            shift 2
             ;;
         -p|--pkgbase)
             PKGBASE=1
             shift
             ;;
+        -u|--update)
+            OPT_UPDATE=1
+            shift
+            ;;
         -*)
             for opt in $(echo ${1} | sed 's/-//g' | fold -w1); do
                 case ${opt} in
-                    u) OPT_UPDATE=1 ;;
                     p) PKGBASE=1 ;;
+                    u) OPT_UPDATE=1 ;;
                     *) error_exit "[ERROR]: Unknown Option: \"${1}\"" ;;
                 esac
             done
@@ -563,7 +762,7 @@ done
 
 RELEASE="${1}"
 OPT_ARCH="${2}"
-NOCACHEDIR=""
+NOCACHEDIR=0
 HW_MACHINE=$(sysctl hw.machine | awk '{ print $2 }')
 HW_MACHINE_ARCH=$(sysctl hw.machine_arch | awk '{ print $2 }')
 DEBOOTSTRAP_OPTIONS=""
@@ -687,18 +886,21 @@ case "${RELEASE}" in
         LINUX_FLAVOR="bionic"
         NAME_VERIFY="Ubuntu_1804"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
+        NOCACHEDIR=1
         ;;
     ubuntu_focal|focal|ubuntu-focal)
         PLATFORM_OS="Linux/Ubuntu"
         LINUX_FLAVOR="focal"
         NAME_VERIFY="Ubuntu_2004"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
+        NOCACHEDIR=1
         ;;
     ubuntu_jammy|jammy|ubuntu-jammy)
         PLATFORM_OS="Linux/Ubuntu"
         LINUX_FLAVOR="jammy"
         NAME_VERIFY="Ubuntu_2204"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
+        NOCACHEDIR=1
         ;;
     # Not working 2025-12-12
     ubuntu_noble|noble|ubuntu-noble)
@@ -706,6 +908,7 @@ case "${RELEASE}" in
         LINUX_FLAVOR="noble"
         NAME_VERIFY="Ubuntu_2404"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
+        NOCACHEDIR=1
         ;;
     # Not working 2025-12-12
     debian_buster|buster|debian-buster|debian10|Debian10)
@@ -713,12 +916,14 @@ case "${RELEASE}" in
         LINUX_FLAVOR="buster"
         NAME_VERIFY="Debian10"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
+        NOCACHEDIR=1
         ;;
     debian_bullseye|bullseye|debian-bullseye|debian11|Debian11)
         PLATFORM_OS="Linux/Debian"
         LINUX_FLAVOR="bullseye"
         NAME_VERIFY="Debian11"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
+        NOCACHEDIR=1
         ;;
     debian_bookworm|bookworm|debian-bookworm|debian12|Debian12)
         PLATFORM_OS="Linux/Debian"
@@ -726,6 +931,7 @@ case "${RELEASE}" in
         NAME_VERIFY="Debian12"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
         DEBOOTSTRAP_OPTIONS="--exclude usr-is-merged"
+        NOCACHEDIR=1
         ;;
     debian_trixie|trixie|debian-trixie|debian13|Debian13)
         PLATFORM_OS="Linux/Debian"
@@ -733,6 +939,14 @@ case "${RELEASE}" in
         NAME_VERIFY="Debian13"
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
         DEBOOTSTRAP_OPTIONS="--exclude usr-is-merged"
+        NOCACHEDIR=1
+        ;;
+    *ghcr.io*|*docker.io*)
+        if [ -n "${OPT_OCI_OS}" ]; then
+            OCI_OS="${OPT_OCI_OS}"
+        fi
+        PLATFORM_OS="OCI"
+        IMAGE="${RELEASE}"
         ;;
     *)
         usage
@@ -755,8 +969,13 @@ case ${PLATFORM_OS} in
         bootstrap_directories
         bootstrap_release_linux || cleanup_directories
         ;;
+    OCI)
+        validate_image
+        bootstrap_directories
+        bootstrap_image || cleanup_directories
+        ;;
     *)
-        error_exit "[ERROR]: Unsupported platform."
+        error_exit "[ERROR]: Unsupported platform: ${PLATFORM_OS}"
         ;;
 esac
 

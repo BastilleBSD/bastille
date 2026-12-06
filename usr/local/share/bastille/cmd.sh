@@ -93,6 +93,10 @@ for jail in ${JAILS}; do
     # Allow executing commands on linux jails
     if grep -qw "linsysfs" "${bastille_jailsdir}/${jail}/fstab"; then
         ${SETFIB} jexec -l -u root "${jail}" "$@"
+    elif [ -f "${bastille_jailsdir}/${jail}/env" ]; then
+        workingdir="$(grep -o 'jexec.* -d "/[^"]*"' "${bastille_jailsdir}/${jail}/jail.conf" | grep -o '"/[^"]*"' | sed 's/"//g' | head -n 1)"
+        [ -z "${workingdir}" ] && workingdir="/"
+        ${SETFIB} env -i sh -c "set -a; . \"${bastille_jailsdir}/${jail}/env\"; jexec -u root -d \"${workingdir}\" \"${jail}\" \"\$@\"" sh "$@"
     else
         ${SETFIB} jexec -l -U root "${jail}" "$@"
     fi

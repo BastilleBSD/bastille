@@ -33,7 +33,7 @@
 . /usr/local/share/bastille/common.sh
 
 usage() {
-    error_notify "Usage: bastille list [option(s)] [all|backup|boot|export|import|ip|jail|limit]"
+    error_notify "Usage: bastille list [option(s)] [all|backup|boot|export|image|import|ip|jail|limit]"
     error_notify "                                 [log|path|port|priority|release|snapshot|state|template|type]"
     cat << EOF
     Options:
@@ -182,13 +182,17 @@ get_jail_info() {
     IS_LINUX_JAIL=0
     if [ "$(grep -c "^linprocfs.*${bastille_jailsdir}/${JAIL_NAME}/proc.*linprocfs" "${bastille_jailsdir}/${JAIL_NAME}/fstab" 2> /dev/null)" -gt 0 ]; then IS_LINUX_JAIL=1; fi
     IS_LINUX_JAIL=${IS_LINUX_JAIL:-0}
+    IS_OCI_JAIL=0
+    if [ -f "${bastille_jailsdir}/${JAIL_NAME}/env" ]; then IS_OCI_JAIL=1; fi
+    IS_OCI_JAIL=${IS_OCI_JAIL:-0}
+
 
     # Get jail type
     if grep -qw "${bastille_jailsdir}/${JAIL_NAME}/root/.bastille" "${bastille_jailsdir}/${JAIL_NAME}/fstab"; then
         JAIL_TYPE="thin"
     elif [ "${IS_LINUX_JAIL}" -eq 1 ] && [ "${IS_FREEBSD_JAIL}" -eq 0 ]; then
         JAIL_TYPE="linux"
-	elif [ -d "${bastille_jailsdir}/${JAIL_NAME}/container" ]; then
+	elif [ -f "${bastille_jailsdir}/${JAIL_NAME}/env" ]; then
         JAIL_TYPE="oci"
     elif checkyesno bastille_zfs_enable; then
         if [ "$(zfs get -H -o value origin ${bastille_zfs_zpool}/${bastille_zfs_prefix}/jails/${JAIL_NAME}/root)" != "-" ]; then
@@ -226,8 +230,10 @@ get_jail_info() {
         # Get jail ports (active)
         JAIL_PORTS=$(pfctl -a "rdr/${JAIL_NAME}" -Psn 2> /dev/null | awk '{ printf "%s/%s:%s\n", $6,$13,$17 }')
 
-        # Get release (FreeBSD or Linux)
-        if [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
+        # Get release (FreeBSD or Linux or OCI)
+        if [ "${IS_OCI_JAIL}" -eq 1 ]; then
+            JAIL_RELEASE=$(sysrc -f "${bastille_jailsdir}/${JAIL_NAME}/settings.conf" -n image_version 2>/dev/null)
+        elif [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
             JAIL_RELEASE=$(jexec -l ${JAIL_NAME} freebsd-version -u 2> /dev/null)
         elif [ "${IS_LINUX_JAIL}" -eq 1 ]; then
             JAIL_RELEASE=$(grep -hE "^NAME=.*$|^VERSION_ID=.*$|^VERSION_CODENAME=.*$" "${JAIL_PATH}/etc/os-release" 2> /dev/null | sed "s/\"//g" | sed "s/ GNU\/Linux//g" | awk -F'=' '{ a[$1] = $2; o++ } o%3 == 0 { print a["VERSION_CODENAME"] " (" a["NAME"] " " a["VERSION_ID"] ")" }')
@@ -259,7 +265,9 @@ get_jail_info() {
 
         # Get jail release (FreeBSD or Linux)
         if [ -n "${JAIL_PATH}" ]; then
-            if [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
+            if [ "${IS_OCI_JAIL}" -eq 1 ]; then
+                JAIL_RELEASE=$(sysrc -f "${bastille_jailsdir}/${JAIL_NAME}/settings.conf" -n image_version 2>/dev/null)
+            elif [ "${IS_FREEBSD_JAIL}" -eq 1 ]; then
                 if [ -f "${JAIL_PATH}/bin/freebsd-version" ]; then
                     JAIL_RELEASE=$(grep -Ehs "^USERLAND_VERSION=" "${JAIL_PATH}/bin/freebsd-version" 2> /dev/null | sed "s/[\"\'\^]//g;s/ .*$//g" | sed -n "s/^USERLAND_VERSION=\(.*\)$/\1/p")
                 else
@@ -594,18 +602,29 @@ list_release() {
                     release_patch=$(sed -n "s/^USERLAND_VERSION=\"\(.*\)\"$/\1/p" "${bastille_releasesdir}/${release}/bin/freebsd-version" 2> /dev/null)
                     release_patch=${release_patch:-${release}}
                     if pkg -r "${bastille_releasesdir}/${release}" which /usr/bin/uname > /dev/null 2>&1; then
-                        info 3 "${release_patch} (pkgbase)"
+                        info 2 "${release_patch} (pkgbase)"
                     else
-                        info 3 "${release_patch}"
+                        info 2 "${release_patch}"
                     fi
                 else
                     if pkg -r "${bastille_releasesdir}/${release}" which /usr/bin/uname > /dev/null 2>&1; then
-                        info 3 "${release} (pkgbase)"
+                        info 2 "${release} (pkgbase)"
                     else
-                        info 3 "${release}"
+                        info 2 "${release}"
                     fi
                 fi
             fi
+        done
+    fi
+}
+
+list_image() {
+    if [ -d "${bastille_imagesdir}" ]; then
+        # TODO: Check if this can be changed to `find` as SC2012 suggests.
+        # shellcheck disable=SC2012
+        image_list="$(ls -v --color=never "${bastille_imagesdir}" | sed -e "s/\n//g" -e "s%_%/%g")"
+        for image in ${image_list}; do
+            info 2 "${image}"
         done
     fi
 }
@@ -759,7 +778,9 @@ elif [ "$#" -eq 1 ]; then
             ;;
         import|imports|export|exports|backup|backups)
             list_import
-            exit 0
+            ;;
+        image|images)
+            list_image
             ;;
         *)
             # Check if we want to query all info for a specific jail instead.

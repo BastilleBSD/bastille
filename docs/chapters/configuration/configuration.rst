@@ -33,15 +33,16 @@ This is the default `bastille.conf.sample` file.
   bastille_logsdir="/var/log/bastille"                                  ## default: "/var/log/bastille"
   bastille_releasesdir="${bastille_prefix}/releases"                    ## default: "${bastille_prefix}/releases"
   bastille_templatesdir="${bastille_prefix}/templates"                  ## default: "${bastille_prefix}/templates"
+  bastille_imagesdir="${bastille_prefix}/images"                        ## default: "${bastille_prefix}/images"
   bastille_volumesdir="${bastille_prefix}/volumes"                      ## default: "${bastille_prefix}/volumes"
 
-  ## PF firewall configuration path
+  ## PF Firewall Configuration Path
   bastille_pf_conf="/etc/pf.conf"                                       ## default: "/etc/pf.conf"
 
-  ## Bastille commands directory (assumed by bastille pkg)
+  ## Bastille Commands Directory (assumed by bastille pkg)
   bastille_sharedir="/usr/local/share/bastille"                         ## default: "/usr/local/share/bastille"
 
-  ## Bootstrap archives, which components of the OS to install.
+  ## Bootstrap archives/components to install
   ## base  - The base OS, kernel + userland
   ## lib32 - Libraries for compatibility with 32 bit binaries
   ## ports - The FreeBSD ports (3rd party applications) tree
