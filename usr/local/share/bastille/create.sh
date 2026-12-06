@@ -123,8 +123,6 @@ validate_release() {
             error_notify "[ERROR]: Image must be bootstrapped first."
             error_exit "See 'bastille bootstrap'."
         fi
-        # Set OS_RELEASE_DEFINITION
-        OS_RELEASE_DEFINITION="osrelease = \"$(${bastille_imagesdir}/${IMAGE_DIR}/root/bin/freebsd-version)\";"
     else
         error_exit "[ERROR]: Unable to validate Platform OS."
     fi
