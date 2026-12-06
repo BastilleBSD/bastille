@@ -226,8 +226,18 @@ cleanup_directories() {
 
     # Cleanup on failed bootstrap
     if [ "${PLATFORM_OS}" = "OCI" ]; then
+        if checkyesno bastille_zfs_enable; then
+            if [ -n "${bastille_zfs_zpool}" ]; then
+                if zfs list "${bastille_zfs_zpool}/${bastille_zfs_prefix}/images/${IMAGE_DIR}" >/dev/null 2>/dev/null; then
+                    zfs destroy "${bastille_zfs_zpool:?}/${bastille_zfs_prefix:?}/images/${IMAGE_DIR}"
+                fi
+            fi
+        fi
         if [ -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
             rm -rf "${bastille_imagesdir:?}/${IMAGE_DIR}"
+        fi
+        if buildah --root "${bastille_cachedir}/images" images "${IMAGE}" >/dev/null 2>/dev/null; then
+            buildah --root "${bastille_cachedir}/images" rmi "${IMAGE}"
         fi
     else
         if checkyesno bastille_zfs_enable; then
