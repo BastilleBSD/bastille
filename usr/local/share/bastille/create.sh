@@ -521,7 +521,7 @@ create_jail() {
 
         oci_exec="$(echo "${oci_entrypoint} ${oci_cmd}" | sed -E 's/^ +| +$//g')"
         if [ -n "${oci_exec}" ]; then
-            EXEC_POSTSTART_DEFINITION="daemon -f -o \"${bastille_jail_log_oci}\" -p \"${bastille_jail}/${NAME}.pid\" env -i sh -c \"set -a; . \"${oci_env_file}\"; exec jexec -d \"${oci_workingdir}\" \"${NAME}\" sh -c \\\'${oci_exec}\\\'\""
+            EXEC_POSTSTART_DEFINITION="daemon -f -o \"${bastille_jail_log_oci}\" -p \"${bastille_jail}/${NAME}.pid\" env -i sh -c \"set -a; . \"${oci_env_file}\"; exec jexec -u root -d \"${oci_workingdir}\" \"${NAME}\" sh -c \\\'${oci_exec}\\\'\""
             EXEC_PRESTOP_DEFINITION="kill -${oci_stopsignal} \"\$\(cat "${bastille_jail}/${NAME}.pid" >/dev/null 2>&1\)\" >/dev/null 2>&1 || true"
         fi
         if [ "${oci_os}" = "freebsd" ]; then
