@@ -180,7 +180,7 @@ convert_symlinks() {
         for link in ${SYMLINKS}; do
             if [ ! -d "${link}" ]; then
                 if [ -d "${bastille_releasesdir}/${RELEASE}/${link}" ]; then
-                    cp -a "${bastille_releasesdir}/${RELEASE}/${link}" "${bastille_jailsdir}/${TARGET}/root/${_link}"
+                    cp -a "${bastille_releasesdir}/${RELEASE}/${link}" "${bastille_jailsdir}/${TARGET}/root/${link}"
                 fi
                 if [ "$?" -ne 0 ]; then
                     revert_convert
