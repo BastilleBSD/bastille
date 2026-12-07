@@ -552,11 +552,17 @@ create_jail() {
         # Configure volume mounts
         if [ -n "${OPT_OCI_VOLUMES}" ]; then
             echo "${OPT_OCI_VOLUMES}" | while read -r host_path jail_path; do
+                if echo "${jail_path}" | grep -q ":"; then
+                    jail_path="$(echo ${jail_path} | awk -F":" '{print $1}')"
+                    mount_type="$(echo ${jail_path} | awk -F":" '{print $2}')"
+                else
+                    mount_type="rw"
+                fi
                 host_path_full="$(realpath "${host_path}")"
                 jail_path_full="${bastille_jail_path}${jail_path}"
                 mkdir -p "${host_path_full}"
                 mkdir -p "${jail_path_full}"
-                echo "${host_path_full} ${jail_path_full} nullfs rw 0 0" >> "${bastille_jail_fstab}"
+                echo "${host_path_full} ${jail_path_full} nullfs ${mount_type} 0 0" >> "${bastille_jail_fstab}"
                 if [ -n "${oci_puid}" ] && [ -n "${oci_pgid}" ]; then
                     if ! echo "${host_path}" | grep -Eoq '^/$'; then
                         chown -R "${oci_puid}:${oci_pgid}" "${host_path}"
@@ -567,11 +573,12 @@ create_jail() {
             oci_data_path="${bastille_volumesdir}/${NAME}"
             echo "${oci_volumes}" | while read -r oci_volume_path; do
                 [ -n "${oci_volume_path}" ] || continue
+                mount_type="rw"
                 oci_volume_name="$(echo "${oci_volume_path}" | sed 's|//|/|g')"
                 oci_volume_host="$(echo ${oci_data_path}${oci_volume_name} | sed 's|//|/|g')"
                 mkdir -p "${oci_volume_host}"
                 mkdir -p "${bastille_jail_path}${oci_volume_path}"
-                echo "${oci_volume_host} ${bastille_jail_path}${oci_volume_path} nullfs rw 0 0" >> "${bastille_jail_fstab}"
+                echo "${oci_volume_host} ${bastille_jail_path}${oci_volume_path} nullfs ${mount_type} 0 0" >> "${bastille_jail_fstab}"
                 if [ -n "${oci_puid}" ] && [ -n "${oci_pgid}" ]; then
                     if ! echo "${oci_volume_host}" | grep -Eoq '^/$'; then
                         chown -R "${oci_puid}:${oci_pgid}" "${oci_volume_host}"

@@ -14,7 +14,7 @@
 .Op fl M Ar TYPE
 .Op Fl n Ar IP,IP
 .Op Fl p Ar VALUE
-.Op Fl -volume Ar HOST_PATH JAIL_PATH
+.Op Fl -volume Ar HOST_PATH JAIL_PATH Ns Op :ro
 .Op Fl v Ar VALUE
 .Op Fl Z Ar VALUE
 .Op Fl -no-boot
@@ -107,6 +107,10 @@ Create a thick jail.
 Thick jails are complete copies of the release.
 .It Fl -volume Ar HOST_PATH JAIL_PATH
 Specify a volume to mount (OCI only).
+.Pp
+Appending ':ro' to
+.Ar JAIL_PATH
+caused the volume to be mounted as read-only.
 .It Fl v Ar VALUE , Fl -vlan Ar VALUE
 Set VLAN ID (VNET only).
 .Pp

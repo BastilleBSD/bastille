@@ -127,6 +127,7 @@ must be in the format of ``- VAR=VALUE`` and must be indented by 6 spaces.
 
 ``volumes:`` This option must be indented by 4 spaces. Any following lines
 must be in the format of ``- HOST_PATH:JAIL_PATH`` and must be indented by 6 spaces.
+You can also do ``- HOST_PATH:JAIL_PATH:ro`` to make the mount be read-only.
 
 ``depends:`` This option must be indented by 4 spaces. Any following lines
 must be in the format of ``- service_name`` and must be indented by 6 spaces.
