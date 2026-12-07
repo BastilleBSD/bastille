@@ -240,7 +240,7 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         for vol in $(grep -E "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"); do
             host_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $1}')"
             jail_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $2}')"
-            cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" ${host_vol} ${jail_vol})"
+            cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" "${host_vol}" "${jail_vol}")"
         done
     fi
     if [ -n "${command}" ]; then

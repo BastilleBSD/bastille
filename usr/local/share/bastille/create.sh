@@ -579,8 +579,10 @@ create_jail() {
         fi
 
         # Create rc.conf and resolv.conf
-        [ -f "${bastille_jail_rc_conf}" ] || touch "${bastille_jail_rc_conf}"
-        [ -f "${bastille_jail__resolv_conf}" ] || touch "${bastille_jail__resolv_conf}"
+        if [ "${oci_os}" = "freebsd" ]; then
+            [ -f "${bastille_jail_rc_conf}" ] || touch "${bastille_jail_rc_conf}"
+            [ -f "${bastille_jail__resolv_conf}" ] || touch "${bastille_jail__resolv_conf}"
+        fi
     fi
 
     if [ "${EMPTY_JAIL}" -eq 0 ] && [ "${LINUX_JAIL}" -eq 0 ] && [ "${OCI_JAIL}" -eq 0 ]; then
