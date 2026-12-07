@@ -120,7 +120,7 @@ process_line() {
             SERVICE_OPTION="${option}"
             SERVICE_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image|network|environment|volumes|ports|depend) ;;
+                name|image|command|entrypoint|network|environment|volumes|ports|depend) ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
@@ -141,6 +141,9 @@ process_line() {
                             error_exit "[ERROR]: Invalid option for ${SERVICE_OPTION}: ${LIST_OPTION}"
                             ;;
                     esac
+                    ;;
+                command|entrypoint)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
                 environment)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
