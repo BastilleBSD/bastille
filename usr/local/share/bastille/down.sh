@@ -120,7 +120,7 @@ process_line() {
             SERVICE_OPTION="${option}"
             SERVICE_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image|command|entrypoint|network|environment|volumes|ports|depend) ;;
+                name|container_name|image|command|entrypoint|network|environment|volumes|ports|depend|depends|depends_on) ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
@@ -131,19 +131,36 @@ process_line() {
             LIST_OPTION="${option}"
             LIST_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image) ;;
+                name|container_name) ;;
+                image) ;;
+                command)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    ;;
+                entrypoint)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    ;;
                 network)
                     case "${LIST_OPTION}" in
-                        mode|ip|interface)
+                        mode)
+                            case "${LIST_VALUE}" in
+                                host|nat|shared|vnet|bridge)
+                                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                                    ;;
+                                *)
+                                    error_exit "[ERROR]: Invalid mode for ${LIST_OPTION}: ${LIST_VALUE}"
+                                    ;;
+                            esac
+                            ;;
+                        ip|interface)
+                            echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                            ;;
+                        mac_type)
                             echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                             ;;
                         *)
                             error_exit "[ERROR]: Invalid option for ${SERVICE_OPTION}: ${LIST_OPTION}"
                             ;;
                     esac
-                    ;;
-                command|entrypoint)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
                 environment)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
@@ -154,7 +171,7 @@ process_line() {
                 ports)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
-                depend)
+                depend|depends|depends_on)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}=${LIST_OPTION}" >> "${COMPOSE_CONF}"
                     ;;
             esac
