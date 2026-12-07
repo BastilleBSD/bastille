@@ -81,7 +81,7 @@ fi
 indent_count() {
 
     local line="${1}"
-    local indent="$(printf "%s" "${line}" | sed 's/[^ ].*//' | wc -c)"
+    local indent="$(printf "%s" "${line}" | sed 's%[^ ].*%%' | wc -c)"
 
     printf "%s\n" "${indent}"
 }
@@ -93,23 +93,23 @@ process_line() {
 
     # Strip leading '-' character if present
     if echo "${line}" | grep -Eq '^[[:blank:]]*\-'; then
-        local line="$(printf "%s\n" "${line}" | sed -e 's/^[[:blank:]]*-[[:blank:]]*//g' -e 's/^[[:blank:]]*//g' -e 's/[[:blank:]]*#.*//g')"
+        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[]]:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
         if echo "${line}" | grep -q ':'; then
-            local option="$(printf "%s\n" "${line}" | sed 's/:/ /g' | awk '{print $1}')"
-            local value="$(printf "%s\n" "${line}" |sed 's/:/ /g' | awk '{print $2}')"
+            local option="$(printf "%s\n" "${line}" | sed 's%:% %' | awk '{print $1}')"
+            local value="$(printf "%s\n" "${line}" |sed 's%:% %' | awk '{print $2}')"
         else
             local option="$(printf "%s\n" "${line}")"
             local value="$(printf "%s\n" "${line}")"
         fi
     # Else line is 'opt: value'
     else
-        local line="$(printf "%s\n" "${line}" | sed -e 's/^[[:blank:]]*-[[:blank:]]*//g' -e 's/^[[:blank:]]*//g' -e 's/[[:blank:]]*#.*//g')"
-        local option="$(printf "%s\n" "${line}" | sed 's/:/ /' | awk '{print $1}')"
-        local value="$(printf "%s\n" "${line}" | sed 's/:/ /' | awk '{print $2}')"
+        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
+        local option="$(printf "%s\n" "${line}" | sed 's%:% %' | awk '{print $1}')"
+        local value="$(printf "%s\n" "${line}" | sed 's%:% %' | awk '{print $2}')"
     fi
     # Remove leading and trailing""
-    local option="$(echo ${option} | sed -e 's/^[[:blank:]]*"//g' -e 's/"[[:blank:]]*$//g')"
-    local value="$(echo ${value} | sed -e 's/^[[:blank:]]*"//g' -e 's/"[[:blank:]]*$//g')"
+    local option="$(echo ${option} | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
+    local value="$(echo ${value} | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
 
     case ${indent} in
         *0)
@@ -118,7 +118,7 @@ process_line() {
                     PROJECT_NAME="$(echo ${line} | awk -F": " '{print $2}')"
                     ;;
                 services*)
-                    PROJECT_SERVICES="$(grep '^  [^ ]' ${FILE} | sed -e 's/^[[:blank:]]*//g' -e 's/:.*$//g' | paste -sd ' ' -)"
+                    PROJECT_SERVICES="$(grep '^  [^ ]' ${FILE} | sed -e 's%^[[:blank:]]*%%g' -e 's%:.*$%%g' | paste -sd ' ' -)"
                     ;;
                 *:)
                     error_exit "[ERROR]: Invalid annotation: ${line}"
@@ -213,7 +213,7 @@ if [ -f "${ENV_FILE}" ]; then
         if printf "%s\n" "${line}" | grep -Eq '^[[:blank:]]*(#|$)'; then
             continue
         fi
-        line="$(printf "%s\n" "${line}" | sed -e 's/^[[:blank:]]*//g' -e 's/[[:blank:]]*#.*//g')"
+        line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
         name="$(printf "%s\n" "${line}" | cut -d= -f1)"
         value="$(printf "%s\n" "${line}" | cut -d= -f2-)"
         sed -i '' "s%\${${name}}%${value}%g" "${COMPOSE_CONF}"
@@ -280,8 +280,8 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     done
     if grep -Eq "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"; then
         for vol in $(grep -E "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"); do
-            host_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $1}')"
-            jail_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $2}')"
+            host_vol="$(printf "%s" "${vol}" | sed -e 's%.*volumes.%%' -e 's%\"%%g' | awk -F"=" '{print $1}')"
+            jail_vol="$(printf "%s" "${vol}" | sed -e 's%.*volumes.%%' -e 's%\"%%g' | awk -F"=" '{print $2}')"
             cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" "${host_vol}" "${jail_vol}")"
         done
     fi
