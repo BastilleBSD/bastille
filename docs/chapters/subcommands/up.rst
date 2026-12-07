@@ -2,9 +2,9 @@ up
 ==
 
 Bastille supports a highly experimental ``up`` subcommand, which parses a ``bastille-compose.yml`` file and deploys an
-OCI jail in ``${PWD}``. Lets use audiobookshelf from daemonless.io as an example:
+OCI jail in ``${PWD}``. We will use audiobookshelf from daemonless.io as an example:
 
-.. code-block:: shell
+.. code-block:: yaml
 
   services:
     audiobookshelf:
@@ -27,21 +27,13 @@ OCI jail in ``${PWD}``. Lets use audiobookshelf from daemonless.io as an example
 
 Bastille will use ``image`` as the image base, ``name`` as the jail name, save all
 the ``environment`` variables, and forward the ports under ``ports`` (if ``mode: nat``).
-Volumes will be mounted in the specified places. If no ``volumes`` annotaion is suppled,
-Bastille will mount them at ``${bastille_volumesdir}/${jail}``.
-
-The network annotaion has three available options for each service. These
-are ``mode``, ``interface``, and ``ip``.
-
-* only ``nat`` or ``host`` is supported for the ``mode`` option. If
-  ``host`` is set, ``ip`` and ``interface`` are not required.
-* the ``interface`` is simply the interface the service will be bound to
-* the ``ip`` is the IP that will be assigned to the jail
+Volumes will be mounted in the specified places. If no ``volumes`` annotation is supplied,
+Bastille will mount any volumes defined by the image at ``${bastille_volumesdir}/${jail}``.
 
 For the ``up`` sub-command, Bastille will look for a ``.env`` file in ``${PWD}``, and if present, will
 use any environment variables inside it for the deployment of the OCI image.
 
-If the ``-u|--update`` options is passed, Bastille will first update the image
+If the ``-u|--update`` option is passed, Bastille will first update the image
 before deploying the service.
 
 .. attention::
@@ -55,37 +47,95 @@ Supported Annotations
 ---------------------
 
 Bastille supports the following annotations, including their indentation level.
-The indentations levels are important. Bastille will not detect any indents beyond
+The indentation levels are important. Bastille will not detect any indents beyond
 0, 2, 4 and 6.
 
-.. code-block:: shell
+.. code-block:: yaml
 
   project: generic_project_name
   services:
     generic_service_1:
       name: generic_service_1
-      image: image_url
-      command: command
-      entrypoint: entrypoint
+      image: IMAGE_URL
+      command: COMMAND
+      entrypoint: ENTRYPOINT
       network:
-        - mode: nat # only supports nat for now
+        - mode: MODE
         - interface: INTERFACE
         - ip: IP
+        - mac_type: TYPE
       ports:
-        - host_port:jail_port
+        - HOST:JAIL
       environment:
         - KEY=VALUE
         - KEY2=VALUE2
       volumes:
-        - /host:/jail
-      depend:
+        - /host/path:/jail/path
+      depends:
         - generic_service_2
 
-The ``depend`` annotation must include service names that are part of
-the ``bastille-compose.yml`` stack.
+``project:`` This can be any generic name for your project stack. This option
+should not be indented at all, and is optional.
 
-Bastille will create a jail for each ``service``, named after the
-service name. If ports are specified, and mode is set to ``nat``, Bastille
+``services:`` This defines any services in your stack. This option should
+not be indented, but each defined service should be indented by 2 spaces.
+These are required for Bastille to actually deploy a stack. You can have 1, or
+as many services as you need.
+
+``name:`` This option defines what the jail running the service will be called.
+You can also use ``container_name`` to make pre-existing ``*-compose.yml`` files easier
+to work with. This should be indented with 4 spaces.
+
+``image:`` The image url that will be used for the service. This should be indented by 4 spaces.
+
+``command:`` This option should be indented by 4 spaces, and defines
+a custom ``cmd`` for the image. This is optional.
+
+``entrypoint:`` This option should be indented by 4 spaces, and defines
+a custom ``entrypoint`` for the image. This is optional.
+
+``network:`` This option must be indented by 4 spaces and defines the
+network stack for the service. See the following 4 options.
+
+``mode:`` This option must be indented by 6 spaces, and underneath
+the ``network`` option. Valid modes are ``nat``, ``shared``, ``host``,
+``vnet``, and ``bridge``. ``bridge`` mode will use the ``--bridge`` option when
+creating the jail. ``vnet`` mode will use the ``--vnet`` option. ``host`` mode
+will set the IP address to ``inherit``, while ``nat`` and ``shared`` will behave
+as in ``bastille create``. If you want ports forwarded to the jail, use ``nat``. If
+you don't want them forwarded, use the ``shared`` option.
+
+``interface:`` This option should be indented by 6 spaces, and underneath
+the ``network`` option. It specifies the interface the jail will be connected
+to. This option is ignored if ``mode`` is set to ``host``.
+
+``ip:`` This option must be indented by 6 spaces, and underneath
+the ``network`` option. It defines the IP address that will be assigned to
+the jail. This option is ignored if ``mode`` is set to ``host``.
+
+``mac_type:`` This option must be indented by 6 spaces, and underneath
+the ``network`` option. It defines the MAC address type as in the ``-M|--mac`` flag.
+This option is ignored if ``mode`` is not ``vnet`` or ``bridge``.
+
+``ports:`` This option must be indented by 4 spaces. Any following lines
+must be in the format of ``- HOST_PORT:JAIL_PORT`` and must be indented
+by 6 spaces. You can also do ``- HOST_PORT:JAIL_PORT/PROTOCOL``.
+The default is to use tcp.
+
+``environment:`` This option must be indented by 4 spaces. Any following lines
+must be in the format of ``- VAR=VALUE`` and must be indented by 6 spaces.
+
+``volumes:`` This option must be indented by 4 spaces. Any following lines
+must be in the format of ``- HOST_PATH:JAIL_PATH`` and must be indented by 6 spaces.
+
+``depends:`` This option must be indented by 4 spaces. Any following lines
+must be in the format of ``- service_name`` and must be indented by 6 spaces.
+Any ``service_name`` defined under ``depends`` must also be included in the
+stack. You can also use ``depends`` or ``depends_on`` to make it easier to
+work with already existing ``*-compose.yml`` files.
+
+Bastille will create a jail for each ``service``, and name it after the
+service defined name. If ports are specified, and mode is set to ``nat``, Bastille
 will also forward them to that jail.
 
 .. code-block:: shell

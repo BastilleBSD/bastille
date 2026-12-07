@@ -133,7 +133,7 @@ process_line() {
             SERVICE_OPTION="${option}"
             SERVICE_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image|command|entrypoint|network|environment|volumes|ports|depend) ;;
+                name|container_name|image|command|entrypoint|network|environment|volumes|ports|depend|depends|depends_on) ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
@@ -144,19 +144,36 @@ process_line() {
             LIST_OPTION="${option}"
             LIST_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image) ;;
+                container_name|name) ;;
+                image) ;;
+                command)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    ;;
+                entrypoint)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    ;;
                 network)
                     case "${LIST_OPTION}" in
-                        mode|ip|interface)
+                        mode)
+                            case "${LIST_VALUE}" in
+                                host|nat|shared|vnet|bridge)
+                                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                                    ;;
+                                *)
+                                    error_exit "[ERROR]: Invalid mode for ${LIST_OPTION}: ${LIST_VALUE}"
+                                    ;;
+                            esac
+                            ;;
+                        ip|interface)
+                            echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                            ;;
+                        mac_type)
                             echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                             ;;
                         *)
                             error_exit "[ERROR]: Invalid option for ${SERVICE_OPTION}: ${LIST_OPTION}"
                             ;;
                     esac
-                    ;;
-                command|entrypoint)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
                 environment)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
@@ -167,7 +184,7 @@ process_line() {
                 ports)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
-                depend)
+                depend|depends|depends_on)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}=${LIST_OPTION}" >> "${COMPOSE_CONF}"
                     ;;
             esac
@@ -218,6 +235,7 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     mode="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mode=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     ip="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.ip=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     interface="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.interface=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    mac_type="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mac_type=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     image="$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d= -f2-)"
     command="$(grep -E "^${PROJECT_NAME}\.${service}\.command" "${COMPOSE_CONF}" | cut -d= -f2-)"
     entrypoint="$(grep -E "^${PROJECT_NAME}\.${service}\.entrypoint" "${COMPOSE_CONF}" | cut -d= -f2-)"
@@ -228,10 +246,34 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         bastille -q update "${image}" >/dev/null 2>/dev/null
     fi
 
-    if [ "${mode}" = "host" ] || [ "${mode}" = "inherit" ] || [ -z "${ip}" ]; then
-        ip="inherit"
-    fi
     cmd="bastille create -O"
+    if [ "${mode}" = "host" ]; then
+        ip="inherit"
+        interface=""
+    elif [ "${mode}" = "nat" ]; then
+        if [ -z "${ip}" ]; then
+            error_exit "[ERROR]: NAT network mode requires an IP to be set."
+        fi
+    elif [ "${mode}" = "shared" ]; then
+        if [ -z "${ip}" ]; then
+            error_exit "[ERROR]: Shared network mode requires an IP to be set."
+        fi
+    elif [ "${mode}" = "vnet" ]; then
+        if [ -z "${ip}" ]; then
+            error_exit "[ERROR]: VNET network mode requires an IP to be set."
+        else
+            cmd="$(printf "%s %s" "${cmd}" "-V")"
+        fi
+    elif [ "${mode}" = "bridge" ]; then
+        if [ -z "${ip}" ]; then
+            error_exit "[ERROR]: Bridge network mode requires an IP to be set."
+        else
+            cmd="$(printf "%s %s" "${cmd}" "-B")"
+        fi
+    fi
+    if [ -n "${mac_type}" ]; then
+        cmd="$(printf "%s %s %s" "${cmd}" "-M" "${mac_type}")"
+    fi
     for var in $(grep -E "^${PROJECT_NAME}\.${service}\.environment" "${COMPOSE_CONF}"); do
         var="$(printf "%s" "${var}" | sed -e 's/.*environment.//' -e 's/\"//g')"
         cmd="$(printf "%s %s %s" "${cmd}" "--env" "${var}")"
@@ -260,9 +302,13 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     if [ "${mode}" = "nat" ]; then
         if grep -Eq "^${PROJECT_NAME}\.${service}\.ports" "${COMPOSE_CONF}"; then
             for port in $(grep -E "^${PROJECT_NAME}\.${service}\.ports" "${COMPOSE_CONF}"); do
-                host_port="$(echo "${port}" | sed 's/.*ports.//' | awk -F"=" '{print $1}')"
-                jail_port="$(echo "${port}" | sed 's/.*ports.//' | awk -F"=" '{print $2}')"
-                bastille rdr "${jail_name}" tcp "${host_port}" "${jail_port}"
+                host_port="$(echo "${port}" | sed 's%.*ports.%%' | awk -F "/" '{print $1}' | awk -F"=" '{print $1}')"
+                jail_port="$(echo "${port}" | sed 's%.*ports.%%' | awk -F "/" '{print $1}' | awk -F"=" '{print $2}')"
+                proto="$(echo "${port}" | sed 's%.*ports.%%' | awk -F "/" '{print $2}')"
+                if [ -z "${proto}" ]; then
+                    proto="tcp"
+                fi
+                bastille rdr "${jail_name}" "${proto}" "${host_port}" "${jail_port}"
             done
         fi
     fi
