@@ -207,7 +207,7 @@ PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | tr ' ' '\n
 
 for service in ${PROJECT_SERVICES_ORDER}; do
     jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    if ! bastille destroy -ay "${jail_name}"; then
+    if ! bastille destroy -fay "${jail_name}"; then
         error_continue "[ERROR]: Failed to destroy jail: ${jail_name}"
     fi
 done
