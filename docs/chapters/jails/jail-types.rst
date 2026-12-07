@@ -203,6 +203,9 @@ image config, and mount them at ``${bastille_volumesdir}/${jail}``. It is import
 if you let Bastille automatically mount the volumes in ``${bastille_volumesdir}``, they will still be there
 when the jail is destroyed. The same applies to volumes mounted using the ``--volumes`` flag.
 
+To mount a volume as read-only, we can run ``bastille create -O --volume /host/path /jail/path:ro...``. Simply
+append ``:ro`` to the jail path.
+
 Updating Jails/Images
 ^^^^^^^^^^^^^^^^^^^^^
 
