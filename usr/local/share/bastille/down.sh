@@ -182,7 +182,7 @@ PROJECT_SERVICES_ORDER="${PROJECT_SERVICES}"
 for service in ${PROJECT_SERVICES}; do
     depends="$(grep "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d= -f2)"
     for depend in ${depends}; do
-        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | grep -v "^${depend}$")"
+        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | grep -ovw "${depend}")"
         PROJECT_SERVICES_ORDER="${depend} ${PROJECT_SERVICES_ORDER}"
     done
 done
