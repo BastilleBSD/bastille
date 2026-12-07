@@ -121,9 +121,9 @@ validate_release() {
         fi
         IMAGE_DIR="$(echo ${IMAGE} | sed 's%\/%_%g')"
 
+        # Bootstrap image automatically
         if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
-            error_notify "[ERROR]: Image must be bootstrapped first."
-            error_exit "See 'bastille bootstrap'."
+            bastille bootstrap "${IMAGE}"
         fi
     else
         error_exit "[ERROR]: Unable to validate Platform OS."
