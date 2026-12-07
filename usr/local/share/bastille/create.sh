@@ -123,7 +123,9 @@ validate_release() {
 
         # Bootstrap image automatically
         if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
-            bastille bootstrap "${IMAGE}"
+            if ! bastille bootstrap "${IMAGE}"; then
+                error_exit "[ERROR]: Failed to bootstrao image."
+            fi
         fi
     else
         error_exit "[ERROR]: Unable to validate Platform OS."
