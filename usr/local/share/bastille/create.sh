@@ -553,8 +553,8 @@ create_jail() {
         if [ -n "${OPT_OCI_VOLUMES}" ]; then
             echo "${OPT_OCI_VOLUMES}" | while read -r host_path jail_path; do
                 if echo "${jail_path}" | grep -q ":"; then
-                    jail_path="$(echo ${jail_path} | awk -F":" '{print $1}')"
                     mount_type="$(echo ${jail_path} | awk -F":" '{print $2}')"
+                    jail_path="$(echo ${jail_path} | awk -F":" '{print $1}')"
                 else
                     mount_type="rw"
                 fi
