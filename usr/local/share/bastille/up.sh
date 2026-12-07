@@ -155,6 +155,9 @@ process_line() {
                             ;;
                     esac
                     ;;
+                command|entrypoint)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    ;;
                 environment)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
@@ -216,6 +219,8 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     ip="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.ip=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     interface="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.interface=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     image="$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    command="$(grep -E "^${PROJECT_NAME}\.${service}\.command" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    entrypoint="$(grep -E "^${PROJECT_NAME}\.${service}\.entrypoint" "${COMPOSE_CONF}" | cut -d= -f2-)"
 
     # Update image if OPT_UPDATE=1
     if [ "${OPT_UPDATE}" -eq 1 ]; then
@@ -237,6 +242,12 @@ for service in ${PROJECT_SERVICES_ORDER}; do
             jail_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $2}')"
             cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" ${host_vol} ${jail_vol})"
         done
+    fi
+    if [ -n "${command}" ]; then
+        cmd="$(printf "%s %s %s" "${cmd}" "--cmd" "${command}")"
+    fi
+    if [ -n "${entrypoint}" ]; then
+        cmd="$(printf "%s %s %s" "${cmd}" "--entrypoint" "${entrypoint}")"
     fi
     cmd="$(printf "%s %s" "${cmd}" "${jail_name}")"
     cmd="$(printf "%s %s" "${cmd}" "${image}")"
