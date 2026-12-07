@@ -133,7 +133,7 @@ process_line() {
             SERVICE_OPTION="${option}"
             SERVICE_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image|network|environment|volumes|ports|depend) ;;
+                name|image|command|entrypoint|network|environment|volumes|ports|depend) ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
