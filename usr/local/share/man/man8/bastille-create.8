@@ -7,6 +7,8 @@
 .Sh SYNOPSIS
 .Nm bastille create
 .Op Fl BCDELOPTV
+.Op Fl -cmd Ar VALUE
+.Op Fl -entrypoint Ar VALUE
 .Op Fl e Ar KEY=VALUE
 .Op Fl g Ar IP
 .Op fl M Ar TYPE
@@ -37,10 +39,14 @@ This option is for use with manually created bridges.
 Create a clone jail (ZFS only).
 .Pp
 These are simply zfs clones of the release.
+.It Fl -cmd Ar VALUE
+Specify an alternative image cmd (OCI only).
 .It Fl D , -dual
 Use dual (IPv4+6) networking (IP=[inherit|ip_hostname] only).
 .Pp
 This option is only supported for non-VNET jails.
+.It Fl -entrypoint Ar VALUE
+Specify an alternative image entrypoint (OCI only).
 .It Fl e Ar KEY=VALUE , Fl -env Ar KEY=VALUE
 Specify additinal environment variables (OCI only).
 .It Fl E , -empty

@@ -43,20 +43,22 @@ usage() {
     -B | --bridge                   Enable VNET. INTERFACE must be a bridge.
     -C | --clone                    Create a clone jail (ZFS only).
     -D | --dual                     Use dual (IPv4+6) networking (IP=[inherit|ip_hostname] only).
-    -e | --env KEY=VALUE            Specify additional environment variables (OCI only).
+         --cmd VALUE                Specify an alternative image cmd (OCI only).
     -E | --empty                    Create an empty jail (NAME only).
+         --entrypoint VALUE         Specify an alternative image entrypoint (OCI only).
+    -e | --env KEY=VALUE            Specify additional environment variables (OCI only).
     -g | --gateway IP               Specify a default router/gateway.
     -L | --linux                    Create a Linux jail (experimental).
-    -M | --mac TYPE                 Specify MAC type (VNET only).
+    -M | --mac TYPE                 Specify a MAC address type (VNET only).
     -n | --nameserver IP            Specify nameserver(s) for the jail. Comma-separated.
          --no-boot                  Set boot=off.
          --no-validate              Do not validate the release name.
          --no-ip                    Create jail without an ip (VNET only).
     -O | --oci                      Create an OCI jail (experimental).
-    -P | --passthrough              Enable VNET. INTERFACE is used as-is.
     -p | --priority VALUE           Set priority value.
-    -T | --thick                    Create a thick jail.
+    -P | --passthrough              Enable VNET. INTERFACE is used as-is.
          --tags TAG1,TAG2           Apply specified tag(s) to jail. Comma-separated.
+    -T | --thick                    Create a thick jail.
     -v | --vlan VLANID              Set VLAN ID (VNET only).
          --volume HOST JAIL         Specify a volume to mount (OCI only).
     -V | --vnet                     Enable VNET. INTERFACE must be a physical interface.
@@ -119,9 +121,9 @@ validate_release() {
         fi
         IMAGE_DIR="$(echo ${IMAGE} | sed 's%\/%_%g')"
 
+        # Bootstrap image automatically
         if [ ! -d "${bastille_imagesdir}/${IMAGE_DIR}" ]; then
-            error_notify "[ERROR]: Image must be bootstrapped first."
-            error_exit "See 'bastille bootstrap'."
+            bastille bootstrap "${IMAGE}"
         fi
     else
         error_exit "[ERROR]: Unable to validate Platform OS."
@@ -485,8 +487,16 @@ create_jail() {
 
         oci_image_version="$(cat ${bastille_imagesdir}/${IMAGE_DIR}/version)"
         oci_env_file="${bastille_jailsdir}/${NAME}/env"
-        oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint")"
-        oci_cmd="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/cmd")"
+        if [ -n "${OPT_OCI_ENTRYPOINT}" ]; then
+            oci_entrypoint="${OPT_OCI_ENTRYPOINT}"
+        else
+            oci_entrypoint="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/entrypoint")"
+        fi
+        if [ -n "${OPT_OCI_CMD}" ]; then
+            oci_cmd="${OPT_OCI_CMD}"
+        else
+            oci_cmd="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/cmd")"
+        fi
         oci_stopsignal="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/stopsignal")"
         oci_workingdir="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/workingdir")"
         oci_env="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/env")"
@@ -569,8 +579,10 @@ create_jail() {
         fi
 
         # Create rc.conf and resolv.conf
-        [ -f "${bastille_jail_rc_conf}" ] || touch "${bastille_jail_rc_conf}"
-        [ -f "${bastille_jail__resolv_conf}" ] || touch "${bastille_jail__resolv_conf}"
+        if [ "${oci_os}" = "freebsd" ]; then
+            [ -f "${bastille_jail_rc_conf}" ] || touch "${bastille_jail_rc_conf}"
+            [ -f "${bastille_jail__resolv_conf}" ] || touch "${bastille_jail__resolv_conf}"
+        fi
     fi
 
     if [ "${EMPTY_JAIL}" -eq 0 ] && [ "${LINUX_JAIL}" -eq 0 ] && [ "${OCI_JAIL}" -eq 0 ]; then
@@ -943,6 +955,8 @@ OPT_NAMESERVER=""
 OPT_TAGS=""
 OPT_OCI_ENV=""
 OPT_OCI_VOLUMES=""
+OPT_OCI_CMD=""
+OPT_OCI_ENTRYPOINT=""
 while [ $# -gt 0 ]; do
     case "${1}" in
         -h|--help|help)
@@ -957,9 +971,17 @@ while [ $# -gt 0 ]; do
             CLONE_JAIL=1
             shift
             ;;
+        --cmd)
+            OPT_OCI_CMD="${2}"
+            shift 2
+            ;;
         -D|--dual)
             DUAL_STACK=1
             shift
+            ;;
+        --entrypoint)
+            OPT_OCI_ENTRYPOINT="${2}"
+            shift 2
             ;;
         -e|--env)
             if [ -z "${OPT_OCI_ENV}" ]; then
@@ -1133,9 +1155,15 @@ elif [ -n "${OPT_OCI_ENV}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
 # Dont't allow OPT_DATA_PATH without OCI_JAIL
 elif [ -n "${OPT_DATA_PATH}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
     error_exit "[ERROR]: [--data-path] can only be used with [-O|--oci]."
-# Dont't allow OPT_VOLUME without OCI_JAIL
+# Dont't allow OPT_OCI_VOLUME without OCI_JAIL
 elif [ -n "${OPT_OCI_VOLUMES}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
     error_exit "[ERROR]: [--volume] can only be used with [-O|--oci]."
+# Dont't allow OPT_OCI_CMD without OCI_JAIL
+elif [ -n "${OPT_OCI_CMD}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
+    error_exit "[ERROR]: [--cmd] can only be used with [-O|--oci]."
+# Dont't allow OPT_OCI_ENTRYPOINT without OCI_JAIL
+elif [ -n "${OPT_OCI_ENTRYPOINT}" ] && [ "${OCI_JAIL}" -eq 0 ]; then
+    error_exit "[ERROR]: [--cmd] can only be used with [-O|--oci]."
 fi
 
 # Set interface type for VNET jails

@@ -133,7 +133,7 @@ process_line() {
             SERVICE_OPTION="${option}"
             SERVICE_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image|network|environment|volumes|ports|depend) ;;
+                name|image|command|entrypoint|network|environment|volumes|ports|depend) ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
@@ -154,6 +154,9 @@ process_line() {
                             error_exit "[ERROR]: Invalid option for ${SERVICE_OPTION}: ${LIST_OPTION}"
                             ;;
                     esac
+                    ;;
+                command|entrypoint)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
                 environment)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
@@ -205,7 +208,7 @@ PROJECT_SERVICES_ORDER="${PROJECT_SERVICES}"
 for service in ${PROJECT_SERVICES}; do
     depends="$(grep "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d= -f2)"
     for depend in ${depends}; do
-        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | grep -v "^${depend}$")"
+        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | tr ' ' '\n' | grep -vw "${depend}" | tr '\n' ' ')"
         PROJECT_SERVICES_ORDER="${depend} ${PROJECT_SERVICES_ORDER}"
     done
 done
@@ -216,6 +219,8 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     ip="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.ip=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     interface="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.interface=" "${COMPOSE_CONF}" | cut -d= -f2-)"
     image="$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    command="$(grep -E "^${PROJECT_NAME}\.${service}\.command" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    entrypoint="$(grep -E "^${PROJECT_NAME}\.${service}\.entrypoint" "${COMPOSE_CONF}" | cut -d= -f2-)"
 
     # Update image if OPT_UPDATE=1
     if [ "${OPT_UPDATE}" -eq 1 ]; then
@@ -235,8 +240,14 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         for vol in $(grep -E "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"); do
             host_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $1}')"
             jail_vol="$(printf "%s" "${vol}" | sed -e 's/.*volumes.//' -e 's/\"//g' | awk -F"=" '{print $2}')"
-            cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" ${host_vol} ${jail_vol})"
+            cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" "${host_vol}" "${jail_vol}")"
         done
+    fi
+    if [ -n "${command}" ]; then
+        cmd="$(printf "%s %s %s" "${cmd}" "--cmd" "${command}")"
+    fi
+    if [ -n "${entrypoint}" ]; then
+        cmd="$(printf "%s %s %s" "${cmd}" "--entrypoint" "${entrypoint}")"
     fi
     cmd="$(printf "%s %s" "${cmd}" "${jail_name}")"
     cmd="$(printf "%s %s" "${cmd}" "${image}")"

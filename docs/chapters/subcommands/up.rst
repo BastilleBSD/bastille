@@ -65,6 +65,8 @@ The indentations levels are important. Bastille will not detect any indents beyo
     generic_service_1:
       name: generic_service_1
       image: image_url
+      command: command
+      entrypoint: entrypoint
       network:
         - mode: nat # only supports nat for now
         - interface: INTERFACE

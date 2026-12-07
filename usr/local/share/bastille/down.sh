@@ -120,7 +120,7 @@ process_line() {
             SERVICE_OPTION="${option}"
             SERVICE_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|image|network|environment|volumes|ports|depend) ;;
+                name|image|command|entrypoint|network|environment|volumes|ports|depend) ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
@@ -141,6 +141,9 @@ process_line() {
                             error_exit "[ERROR]: Invalid option for ${SERVICE_OPTION}: ${LIST_OPTION}"
                             ;;
                     esac
+                    ;;
+                command|entrypoint)
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
                 environment)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
@@ -179,7 +182,7 @@ PROJECT_SERVICES_ORDER="${PROJECT_SERVICES}"
 for service in ${PROJECT_SERVICES}; do
     depends="$(grep "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d= -f2)"
     for depend in ${depends}; do
-        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | grep -v "^${depend}$")"
+        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | tr ' ' '\n' | grep -vw "${depend}" | tr '\n' ' ')"
         PROJECT_SERVICES_ORDER="${depend} ${PROJECT_SERVICES_ORDER}"
     done
 done
