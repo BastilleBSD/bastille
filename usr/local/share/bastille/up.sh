@@ -94,28 +94,41 @@ process_line() {
     # Strip leading '-' character if present
     if echo "${line}" | grep -Eq '^[[:blank:]]*\-'; then
         local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[]]:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
-        if echo "${line}" | grep -q ':'; then
-            local option="$(printf "%s\n" "${line}" | sed 's%:% %' | awk '{print $1}')"
-            local value="$(printf "%s\n" "${line}" |sed 's%:% %' | awk '{print $2}')"
+        # This is a line like 'option: value'
+        if echo "${line}" | grep -q ': '; then
+            local option="$(printf "%s\n" "${line}" | awk -F": " '{print $1}')"
+            local value="$(printf "%s\n" "${line}" |  sed "s/^${option}: //")"
+        # This is for environment lines that have an = sign
+        elif echo "${line}" | grep -q '='; then
+            local option="$(printf "%s\n" "${line}" | awk -F"=" '{print $1}')"
+            local value="$(printf "%s\n" "${line}" | cut -d"=" -f2-)"
+        # This is for volume and other lines with no space next to the : character
+        elif echo "${line}" | grep -q ':'; then
+            local option="$(printf "%s\n" "${line}" | awk -F":" '{print $1}')"
+            local value="$(printf "%s\n" "${line}" | cut -d":" -f2-)"
+        # Anything else falls back to option is the same as value
         else
             local option="$(printf "%s\n" "${line}")"
             local value="$(printf "%s\n" "${line}")"
         fi
-    # Else line is 'opt: value'
+    # Else line is 'option: value'
     else
         local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
-        local option="$(printf "%s\n" "${line}" | sed 's%:% %' | awk '{print $1}')"
-        local value="$(printf "%s\n" "${line}" | sed 's%:% %' | awk '{print $2}')"
+        local option="$(printf "%s\n" "${line}" | awk -F":" '{print $1}')"
+        local value="$(printf "%s\n" "${line}" | cut -d":" -f2-)"
     fi
     # Remove leading and trailing""
-    local option="$(echo ${option} | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
-    local value="$(echo ${value} | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
+    local option="$(echo "${option}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
+    local value="$(echo "${value}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
 
     case ${indent} in
         *0)
             case "${line}" in
                 project*)
                     PROJECT_NAME="$(echo ${line} | awk -F": " '{print $2}')"
+                    if [ -n "${PROJECT_NAME}" ]; then
+                        PROJECT_NAME="bastille"
+                    fi
                     ;;
                 services*)
                     PROJECT_SERVICES="$(grep '^  [^ ]' ${FILE} | sed -e 's%^[[:blank:]]*%%g' -e 's%:.*$%%g' | paste -sd ' ' -)"
@@ -131,9 +144,15 @@ process_line() {
             ;;            
         *4)
             SERVICE_OPTION="${option}"
+            if [ "${SERVICE_OPTION}" = "container_name" ]; then
+                SERVICE_OPTION="name"
+            fi
+            if [ "${SERVICE_OPTION}" = "depend" ] || [ "${SERVICE_OPTION}" = "depends_on" ]; then
+                SERVICE_OPTION="depends"
+            fi
             SERVICE_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                name|container_name|image|command|entrypoint|network|environment|volumes|ports|depend|depends|depends_on) ;;
+                name|image|command|entrypoint|network|environment|volumes|ports|depends) ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
@@ -144,7 +163,7 @@ process_line() {
             LIST_OPTION="${option}"
             LIST_VALUE="${value}"
             case "${SERVICE_OPTION}" in
-                container_name|name) ;;
+                name) ;;
                 image) ;;
                 command)
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
@@ -214,8 +233,8 @@ if [ -f "${ENV_FILE}" ]; then
             continue
         fi
         line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
-        name="$(printf "%s\n" "${line}" | cut -d= -f1)"
-        value="$(printf "%s\n" "${line}" | cut -d= -f2-)"
+        name="$(printf "%s\n" "${line}" | cut -d"=" -f1)"
+        value="$(printf "%s\n" "${line}" | sed "s/${name}=//")"
         sed -i '' "s%\${${name}}%${value}%g" "${COMPOSE_CONF}"
     done < "${ENV_FILE}"
 fi
@@ -223,7 +242,7 @@ fi
 # Determine which services have 'depend' set
 PROJECT_SERVICES_ORDER="${PROJECT_SERVICES}"
 for service in ${PROJECT_SERVICES}; do
-    depends="$(grep "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d= -f2)"
+    depends="$(grep "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d"=" -f2)"
     for depend in ${depends}; do
         PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | tr ' ' '\n' | grep -vw "${depend}" | tr '\n' ' ')"
         PROJECT_SERVICES_ORDER="${depend} ${PROJECT_SERVICES_ORDER}"
@@ -231,14 +250,14 @@ for service in ${PROJECT_SERVICES}; do
 done
 
 for service in ${PROJECT_SERVICES_ORDER}; do
-    jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    mode="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mode=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    ip="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.ip=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    interface="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.interface=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    mac_type="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mac_type=" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    image="$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    command="$(grep -E "^${PROJECT_NAME}\.${service}\.command" "${COMPOSE_CONF}" | cut -d= -f2-)"
-    entrypoint="$(grep -E "^${PROJECT_NAME}\.${service}\.entrypoint" "${COMPOSE_CONF}" | cut -d= -f2-)"
+    jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    mode="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mode=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    ip="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.ip=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    interface="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.interface=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    mac_type="$(grep -E "^${PROJECT_NAME}\.${service}\.network\.mac_type=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    image="$(grep -E "^${PROJECT_NAME}\.${service}\.image" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    command="$(grep -E "^${PROJECT_NAME}\.${service}\.command" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    entrypoint="$(grep -E "^${PROJECT_NAME}\.${service}\.entrypoint" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
 
     # Update image if OPT_UPDATE=1
     if [ "${OPT_UPDATE}" -eq 1 ]; then
@@ -274,19 +293,22 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     if [ -n "${mac_type}" ]; then
         cmd="$(printf "%s %s %s" "${cmd}" "-M" "${mac_type}")"
     fi
-    for var in $(grep -E "^${PROJECT_NAME}\.${service}\.environment" "${COMPOSE_CONF}"); do
+    for var in $(grep -E "^${PROJECT_NAME}\.${service}\.environment\." "${COMPOSE_CONF}"); do
         var="$(printf "%s" "${var}" | sed -e 's/.*environment.//' -e 's/\"//g')"
         cmd="$(printf "%s %s %s" "${cmd}" "--env" "${var}")"
     done
     if grep -Eq "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"; then
-        for vol in $(grep -E "^${PROJECT_NAME}\.${service}\.volumes" "${COMPOSE_CONF}"); do
+        for vol in $(grep -E "^${PROJECT_NAME}\.${service}\.volumes\." "${COMPOSE_CONF}"); do
             host_vol="$(printf "%s" "${vol}" | sed -e 's%.*volumes.%%' -e 's%\"%%g' | awk -F"=" '{print $1}')"
             jail_vol="$(printf "%s" "${vol}" | sed -e 's%.*volumes.%%' -e 's%\"%%g' | awk -F"=" '{print $2}')"
             cmd="$(printf "%s %s %s %s" "${cmd}" "--volume" "${host_vol}" "${jail_vol}")"
         done
     fi
     if [ -n "${command}" ]; then
-        cmd="$(printf "%s %s %s" "${cmd}" "--cmd" "${command}")"
+        if echo "${command}" | grep -q "\[.*\]"; then
+            command="$(echo "${command}" | sed -e 's/,//g' -e 's/^\[//' -e 's/\]$//' -e 's/"//g')"
+        fi
+        cmd="$(printf "%s %s '%s'" "${cmd}" "--cmd" "${command}")"
     fi
     if [ -n "${entrypoint}" ]; then
         cmd="$(printf "%s %s %s" "${cmd}" "--entrypoint" "${entrypoint}")"
@@ -315,8 +337,8 @@ for service in ${PROJECT_SERVICES_ORDER}; do
 
     # Depend
     if grep -Eq "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}"; then
-        for depend_service in $(grep -E "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d= -f2- | sed 's/\"//g'); do
-            depend_jail="$(grep -E "^${PROJECT_NAME}\.${depend_service}\.name=" "${COMPOSE_CONF}" | cut -d= -f2-)"
+        for depend_service in $(grep -E "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d"=" -f2- | sed 's/\"//g'); do
+            depend_jail="$(grep -E "^${PROJECT_NAME}\.${depend_service}\.name=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
             sysrc -f "${bastille_jailsdir}/${jail_name}/settings.conf" depend+="${depend_jail}"
         done
     fi

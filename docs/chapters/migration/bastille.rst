@@ -12,8 +12,8 @@ Prerequisites
 There are a couple of things that need to be in place before running the
 ``migrate`` command.
 
-First, you must have bastille configured both locally and remotely to use the
-same filesystem configuration. ZFS on both, or UFS on both.
+First, it is not necessary to have the same filesystem on both host. The migration
+can go from ZFS to UFS or vice-versa.
 
 Second, you must create a user on the remote system that will be used to migrate
 the jail. The user must be able to log in via SSH using either key-based

@@ -615,6 +615,16 @@ bootstrap_image() {
 
         info 1 "\nPulling image: ${IMAGE}"
 
+        if [ -n "${OPT_OCI_OS}" ]; then
+            OCI_OS="${OPT_OCI_OS}"
+        else
+            if ! buildah --root "${bastille_cachedir}/images" inspect "${IMAGE}" | jq -r '.manifests[]?.platform | "\(.os)"' | grep -q "freebsd"; then
+                OCI_OS="linux"
+            else
+                OCI_OS="freebsd"
+            fi
+        fi
+
         if ! buildah --root "${bastille_cachedir}/images" pull --policy=ifnewer --os="${OCI_OS}" "${IMAGE}"; then
             error_notify "[ERROR]: Failed to pull image: ${IMAGE}"
             ERRORS=$((ERRORS + 1))
@@ -736,14 +746,14 @@ bootstrap_image() {
 # Handle options
 PKGBASE=0
 OPT_UPDATE=0
-OCI_OS="freebsd"
+OPT_OCI_OS="freebsd"
 while [ "$#" -gt 0 ]; do
     case "${1}" in
         -h|--help|help)
             usage
             ;;
         --os)
-            OCI_OS="${2}"
+            OPT_OCI_OS="${2}"
             shift 2
             ;;
         -p|--pkgbase)
