@@ -53,10 +53,9 @@ EOF
 # Handle options
 AUTO=0
 LIVE=0
-OPT_EXPORT="--txz"
 OPT_BACKUP=0
 OPT_DESTROY=0
-OPT_EXPORT=""
+OPT_EXPORT="--txz"
 OPT_KEYFILE=""
 OPT_PASSWORD=0
 OPT_SU="sudo"
@@ -180,12 +179,12 @@ migrate_cleanup() {
 
         remote_bastille_backupsdir="$(${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} sysrc -f /usr/local/etc/bastille/bastille.conf -n bastille_backupsdir)"
 
-        ${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} ${OPT_SU} cp "${remote_bastille_migratedir}/*" "${remote_bastille_backupsdir}"
+        ${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} ${OPT_SU} cp "${remote_bastille_migratedir}/." "${remote_bastille_backupsdir}"
     fi
 
     # Remove archive files from local and remote system
-    ${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} ${OPT_SU} rm -fr "${remote_bastille_migratedir}" 2>/dev/null
-    rm -fr ${local_bastille_migratedir} 2>/dev/null
+    ${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} ${OPT_SU} rm -fr "${remote_bastille_migratedir:?}" 2>/dev/null
+    rm -fr ${local_bastille_migratedir:?} 2>/dev/null
 }
 
 migrate_create_export() {
@@ -231,7 +230,8 @@ migrate_jail() {
 
     info 1 "\nAttempting to migrate jail to remote system..."
 
-    file="$(find "${local_bastille_migratedir}" -maxdepth 1 -type f | grep -Eo "${jail}_.*\.xz$" | head -n1)"
+    # OPT_EXPORT needs to match the file finding here
+    file="$(find "${local_bastille_migratedir}" -maxdepth 1 -type f | grep -Eo "${jail}_.*\.txz$" | head -n1)"
     file_sha256="$(echo ${file} | sed 's/\..*/.sha256/')"
 
     # Send sha256
@@ -267,6 +267,9 @@ migrate_jail() {
     if [ "${OPT_DESTROY}" -eq 1 ]; then
         bastille destroy -afy "${jail}"
     fi
+
+    # Cleanup on premature exit
+    trap 'migrate_cleanup "${jail}" "${USER}" "${HOST}" "${PORT}"; exit 1' INT TERM
 }
 
 # Determine if user wants to authenticate via password
@@ -295,6 +298,11 @@ else
 
     migrate_user_home="$(getent passwd ${USER} | cut -d: -f6)"
 
+    # Make sure user exists
+    if [ -z "${migrate_user_home}" ]; then
+        error_exit "[ERROR]: User home not found: ${USER}"
+    fi
+
     # Validate custom keyfile
     if [ -n "${OPT_KEYFILE}" ]; then
         if ! [ -f "${migrate_user_home}/.ssh/${OPT_KEYFILE}" ]; then
@@ -303,13 +311,13 @@ else
             migrate_user_ssh_key="${migrate_user_home}/.ssh/${OPT_KEYFILE}"
         fi
     else
-        migrate_user_ssh_key="$(find ${migrate_user_home}/.ssh -maxdepth 1 -type f ! -name '*.pub' | grep -Eos 'id_.*')"
+        migrate_user_ssh_key="$(find ${migrate_user_home}/.ssh -maxdepth 1 -type f ! -name '*.pub' | grep -Eos 'id_.*' 2>/dev/null)"
     fi
 
     opt_ssh_key="-i ${migrate_user_ssh_key}"
 
     # Exit if no keys found
-    if [ -z "${migrate_user_home}" ] || [ -z "${migrate_user_ssh_key}" ]; then
+    if [ -z "${migrate_user_ssh_key}" ]; then
         error_exit "[ERROR]: Could not find keys for user: ${USER}"
     # Exit if multiple keys
     elif [ "$(echo "${migrate_user_ssh_key}" | wc -l)" -ne 1 ]; then
