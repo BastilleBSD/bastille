@@ -265,7 +265,7 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         bastille -q update "${image}" >/dev/null 2>/dev/null
     fi
 
-    cmd="bastille -x create -O"
+    cmd="bastille create -O"
     if [ "${mode}" = "host" ]; then
         ip="inherit"
         interface=""
