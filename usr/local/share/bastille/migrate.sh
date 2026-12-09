@@ -53,6 +53,7 @@ EOF
 # Handle options
 AUTO=0
 LIVE=0
+OPT_EXPORT="--txz"
 OPT_BACKUP=0
 OPT_DESTROY=0
 OPT_EXPORT=""
@@ -112,11 +113,6 @@ while [ "$#" -gt 0 ]; do
 done
 
 # Validate options
-if checkyesno bastille_zfs_enable; then
-    OPT_EXPORT="--xz"
-else
-    OPT_EXPORT="--txz"
-fi
 if [ "${LIVE}" -eq 1 ]; then
     if ! checkyesno bastille_zfs_enable; then
         error_exit "[ERROR]: [-l|--live] can only be used with ZFS systems."
@@ -216,8 +212,6 @@ migrate_jail() {
     local port="${4}"
 
     local_bastille_migratedir="$(mktemp -d /tmp/bastille-migrate-${jail})"
-    # shellcheck disable=SC2034
-    remote_bastille_zfs_enable="$(${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} sysrc -f /usr/local/etc/bastille/bastille.conf -n bastille_zfs_enable)"
     remote_bastille_migratedir="$(${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} mktemp -d /tmp/bastille-migrate-${jail})"
     remote_jail_list="$(${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} ${OPT_SU} bastille list jails)"
 
@@ -233,57 +227,23 @@ migrate_jail() {
         error_exit "[ERROR]: Jail already exists on remote system: ${jail}"
     fi
 
-    # Verify ZFS on both systems
-    if checkyesno bastille_zfs_enable; then
-        if ! checkyesno remote_bastille_zfs_enable; then
-            error_notify "[ERROR]: ZFS is enabled locally, but not remotely."
-            error_exit "Enable ZFS remotely to continue."
-        else
+    migrate_create_export "${jail}" "${user}" "${host}" "${port}"
 
-            migrate_create_export "${jail}" "${user}" "${host}" "${port}"
+    info 1 "\nAttempting to migrate jail to remote system..."
 
-            info 1 "\nAttempting to migrate jail to remote system..."
+    file="$(find "${local_bastille_migratedir}" -maxdepth 1 -type f | grep -Eo "${jail}_.*\.xz$" | head -n1)"
+    file_sha256="$(echo ${file} | sed 's/\..*/.sha256/')"
 
-            file="$(find "${local_bastille_migratedir}" -maxdepth 1 -type f | grep -Eo "${jail}_.*\.xz$" | head -n1)"
-            file_sha256="$(echo ${file} | sed 's/\..*/.sha256/')"
+    # Send sha256
+    if ! ${sshpass_cmd} scp -P ${port} ${opt_ssh_key} ${local_bastille_migratedir}/${file_sha256} ${user}@${host}:${remote_bastille_migratedir}; then
+        migrate_cleanup "${jail}" "${user}" "${host}" "${port}"
+        error_exit "[ERROR]: Failed to send jail to remote system."
+    fi
 
-            # Send sha256
-            if ! ${sshpass_cmd} scp -P ${port} ${opt_ssh_key} ${local_bastille_migratedir}/${file_sha256} ${user}@${host}:${remote_bastille_migratedir}; then
-                migrate_cleanup "${jail}" "${user}" "${host}" "${port}"
-                error_exit "[ERROR]: Failed to send jail to remote system."
-            fi
-
-            # Send jail export
-            if ! ${sshpass_cmd} scp -P ${port} ${opt_ssh_key} ${local_bastille_migratedir}/${file} ${user}@${host}:${remote_bastille_migratedir}; then
-                migrate_cleanup "${jail}" "${user}" "${host}" "${port}"
-                error_exit "[ERROR]: Failed to send jail to remote system."
-            fi
-        fi
-    else
-        if checkyesno remote_bastille_zfs_enable; then
-            error_notify "[ERROR]: ZFS is enabled remotely, but not locally."
-            error_exit "Enable ZFS locally to continue."
-        else
-
-            info 1 "\nAttempting to migrate jail to remote system..."
-
-            migrate_create_export "${jail}" "${user}" "${host}" "${port}"
-
-            file="$(find "${local_bastille_migratedir}" -maxdepth 1 -type f | grep -Eo "${jail}_.*\.txz$" | head -n1)"
-            file_sha256="$(echo ${file} | sed 's/\..*/.sha256/')"
-
-            # Send sha256
-            if ! ${sshpass_cmd} scp -P ${port} ${opt_ssh_key} ${local_bastille_migratedir}/${file_sha256} ${user}@${host}:${remote_bastille_migratedir}; then
-                migrate_cleanup "${jail}" "${user}" "${host}" "${port}"
-                error_exit "[ERROR]: Failed to migrate jail to remote system."
-            fi
-
-            # Send jail export
-            if ! ${sshpass_cmd} scp -P ${port} ${opt_ssh_key} ${local_bastille_migratedir}/${file} ${user}@${host}:${remote_bastille_migratedir}; then
-                migrate_cleanup "${jail}" "${user}" "${host}" "${port}"
-                error_exit "[ERROR]: Failed to migrate jail to remote system."
-            fi
-        fi
+    # Send jail export
+    if ! ${sshpass_cmd} scp -P ${port} ${opt_ssh_key} ${local_bastille_migratedir}/${file} ${user}@${host}:${remote_bastille_migratedir}; then
+        migrate_cleanup "${jail}" "${user}" "${host}" "${port}"
+        error_exit "[ERROR]: Failed to send jail to remote system."
     fi
 
     # Import the jail remotely
