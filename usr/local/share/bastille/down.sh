@@ -78,7 +78,7 @@ process_line() {
     local indent="${1}"
     local line="${2}"
 
-    # Strip leading '-' character if present
+    # Strip leading '-' character if present (this accumulates list items)
     if echo "${line}" | grep -Eq '^[[:blank:]]*\-'; then
         local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[]]:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
         # This is a line like 'option: value'
@@ -100,9 +100,24 @@ process_line() {
         fi
     # Else line is 'option: value'
     else
-        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
-        local option="$(printf "%s\n" "${line}" | awk -F":" '{print $1}')"
-        local value="$(printf "%s\n" "${line}" | cut -d":" -f2-)"
+        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
+        # This is a line like 'option: value'
+        if echo "${line}" | grep -q ': '; then
+            local option="$(printf "%s\n" "${line}" | awk -F": " '{print $1}')"
+            local value="$(printf "%s\n" "${line}" |  sed "s/^${option}: //")"
+        # This is for environment lines that have an = sign
+        elif echo "${line}" | grep -q '='; then
+            local option="$(printf "%s\n" "${line}" | awk -F"=" '{print $1}')"
+            local value="$(printf "%s\n" "${line}" | cut -d"=" -f2-)"
+        # This is for volume and other lines with no space next to the : character
+        elif echo "${line}" | grep -q ':'; then
+            local option="$(printf "%s\n" "${line}" | awk -F":" '{print $1}')"
+            local value="$(printf "%s\n" "${line}" | cut -d":" -f2-)"
+        # Anything else falls back to option is the same as value
+        else
+            local option="$(printf "%s\n" "${line}")"
+            local value="$(printf "%s\n" "${line}")"
+        fi
     fi
     # Remove leading and trailing""
     local option="$(echo "${option}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
