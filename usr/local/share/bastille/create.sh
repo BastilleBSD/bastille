@@ -560,8 +560,18 @@ create_jail() {
                 fi
                 host_path_full="$(realpath "${host_path}")"
                 jail_path_full="${bastille_jail_path}${jail_path}"
-                mkdir -p "${host_path_full}"
-                mkdir -p "${jail_path_full}"
+                if [ -d "${host_path_full}" ]; then
+                    if [ ! -d "${jail_path_full}" ]; then
+                        mkdir -p "${jail_path_full}"
+                    fi
+                elif [ -f "${host_path_full}" ]; then
+                    if [ ! -f "${jail_path_full}" ]; then
+                        touch "${jail_path_full}"
+                    fi
+                else
+                    mkdir -p "${host_path_full}"
+                    mkdir -p "${jail_path_full}"
+                fi
                 echo "${host_path_full} ${jail_path_full} nullfs ${mount_type} 0 0" >> "${bastille_jail_fstab}"
                 if [ -n "${oci_puid}" ] && [ -n "${oci_pgid}" ]; then
                     if ! echo "${host_path}" | grep -Eoq '^/$'; then
@@ -590,7 +600,7 @@ create_jail() {
         # Create rc.conf and resolv.conf
         if [ "${oci_os}" = "freebsd" ]; then
             [ -f "${bastille_jail_rc_conf}" ] || touch "${bastille_jail_rc_conf}"
-            [ -f "${bastille_jail_resolv_conf}" ] || touch "${bastille_jail__resolv_conf}"
+            [ -f "${bastille_jail_resolv_conf}" ] || touch "${bastille_jail_resolv_conf}"
         fi
     fi
 
@@ -1084,7 +1094,7 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         --volume)
-            if [ ! -d "${2}" ]; then
+            if [ ! -e "${2}" ]; then
                 error_exit "[ERROR]: Volume path does not exist: ${2}"
             else
                 if [ -z "${OPT_OCI_VOLUMES}" ]; then

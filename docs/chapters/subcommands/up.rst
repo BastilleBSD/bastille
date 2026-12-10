@@ -75,7 +75,8 @@ The indentation levels are important. Bastille will not detect any indents beyon
         - generic_service_2
 
 ``project:`` This can be any generic name for your project stack. This option
-should not be indented at all, and is optional.
+should not be indented at all, and is optional. This option can also
+be called ``name:``.
 
 ``services:`` This defines any services in your stack. This option should
 not be indented, but each defined service should be indented by 2 spaces.

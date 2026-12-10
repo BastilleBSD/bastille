@@ -111,13 +111,13 @@ process_line() {
     case ${indent} in
         *0)
             case "${line}" in
-                project*)
+                project:*|name:*)
                     PROJECT_NAME="$(echo ${line} | awk -F": " '{print $2}')"
                     if [ -n "${PROJECT_NAME}" ]; then
                         PROJECT_NAME="bastille"
                     fi
                     ;;
-                services*)
+                services:*)
                     PROJECT_SERVICES="$(grep '^  [^ ]' ${FILE} | sed -e 's%^[[:blank:]]*%%g' -e 's%:.*$%%g' | paste -sd ' ' -)"
                     ;;
                 *:)
