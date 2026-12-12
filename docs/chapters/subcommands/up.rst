@@ -31,7 +31,9 @@ Volumes will be mounted in the specified places. If no ``volumes`` annotation is
 Bastille will mount any volumes defined by the image at ``${bastille_volumesdir}/${jail}``.
 
 For the ``up`` sub-command, Bastille will look for a ``.env`` file in ``${PWD}``, and if present, will
-use any environment variables inside it for the deployment of the OCI image.
+use any environment variables inside it for the deployment of the OCI image. Note that the
+contents of the ``.env`` file must be valid environment values in the format
+of ``KEY=VALUE``.
 
 If the ``-u|--update`` option is passed, Bastille will first update the image
 before deploying the service.
@@ -131,11 +133,16 @@ The default is to use tcp. Ports can also be as shown below:
           protocol: udp
 
 The dash (``-``) character starts a list, which Bastille will auto-detect
-and handle the options appropriately.
+and handle the options appropriately. Allowed keys for the long format
+are ``host``, ``jail`` and ``protocol``.
 
 ``environment:`` This option must be indented by 4 spaces. Any following lines
-must be in the format of ``- VAR=VALUE`` and must be indented by 6 spaces.
-All environment options must start with a dash (``-``).
+must be indented by 6 spaces. If an environment option starts with a dash
+(``-``), it must be in the format ``- KEY=VALUE``. If it does not start with a
+dash, it must be in the format ``KEY: VALUE``. Values may use ``${KEY}``,
+``${KEY:-default}``, ``${KEY-default}`` or ``${KEY:+alternate}``, which are
+resolved using the ``.env`` file in ``${PWD}``. Values from ``.env`` take
+precedence over defaults.
 
 ``volumes:`` This option must be indented by 4 spaces. Any following lines
 must be in the format of ``- HOST_PATH:JAIL_PATH`` and must be indented by 6 spaces.

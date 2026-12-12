@@ -80,6 +80,11 @@ if [ ! -f "${FILE}" ]; then
     error_exit "[ERROR]: File not found: ${FILE}"
 fi
 
+# Validate env file
+if [ -f "${ENV_FILE}" ]; then
+    ( . "${ENV_FILE}" ) >/dev/null 2>&1 || error_exit "[ERROR]: Failed to load file: ${ENV_FILE}"
+fi
+
 indent_count() {
 
     local line="${1}"
@@ -90,6 +95,13 @@ indent_count() {
 
 shell_quote() {
     printf "'%s'" "$(printf '%s' "${1}" | sed "s/'/'\\\\''/g")"
+}
+
+expand_env_value() {
+    /usr/bin/env -i /bin/sh -c '
+        [ -f "$1" ] && . "$1"
+        eval "printf %s \"$2\""
+    ' sh "${ENV_FILE}" "${1}"
 }
 
 process_line() {
@@ -226,20 +238,51 @@ process_line() {
                     esac
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
-                environment|volumes|depends_on)
+                environment)
+                    if [ "${IS_LIST}" -eq 1 ]; then
+                        # List form: - KEY=VALUE
+                        case "${RAW_LINE}" in
+                            \"*\") RAW_LINE="${RAW_LINE#\"}"; RAW_LINE="${RAW_LINE%\"}" ;;
+                        esac
+                        case "${RAW_LINE}" in
+                            *=*) ;;
+                            *) error_exit "[ERROR]: 'environment' list items must be KEY=VALUE: ${line}" ;;
+                        esac
+                        case "${RAW_LINE%%=*}" in
+                            ""|*[!A-Za-z0-9_]*) error_exit "[ERROR]: Invalid environment variable name: ${line}" ;;
+                        esac
+                        ENV_ENTRY="${RAW_LINE}"
+                    else
+                        # Map form: KEY: VALUE
+                        case "${line}" in
+                            *": "*) ;;
+                            *) error_exit "[ERROR]: 'environment' without a dash must be KEY: VALUE: ${line}" ;;
+                        esac
+                        case "${LIST_OPTION}" in
+                            ""|[0-9]*|*[!A-Za-z0-9_]*) error_exit "[ERROR]: Invalid environment variable name: ${LIST_OPTION}" ;;
+                        esac
+                        LIST_ITEM=$((LIST_ITEM + 1))
+                        ENV_ENTRY="${LIST_OPTION}=${LIST_VALUE}"
+                    fi
+                    case "${ENV_ENTRY}" in
+                        *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported in environment: ${line}" ;;
+                    esac
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_ITEM}=${ENV_ENTRY}" >> "${COMPOSE_CONF}"
+                    ;;
+                volumes|depends_on)
                     [ "${IS_LIST}" -eq 0 ] && error_exit "[ERROR]: ${SERVICE_OPTION} only supports lists (-): ${line}"
                     RAW_LINE="$(echo "${RAW_LINE}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
                     case "${SERVICE_OPTION}" in
-                        environment)
-                            case "${RAW_LINE}" in
-                                *=*) ;;
-                                *) error_exit "[ERROR]: 'environment' options must be KEY=VALUE: ${line}" ;;
-                            esac
-                            ;;
                         volumes)
                             case "${RAW_LINE}" in
+                                *": "*|*:) error_exit "[ERROR]: 'volumes' options must be HOST:JAIL[:ro]: ${line}" ;;
                                 *:*) ;;
                                 *) error_exit "[ERROR]: 'volumes' options must be HOST:JAIL[:ro]: ${line}" ;;
+                            esac
+                            ;;
+                        depends_on)
+                            case "${RAW_LINE}" in
+                                ""|*[!A-Za-z0-9_.-]*) error_exit "[ERROR]: Invalid service name in depends_on: ${line}" ;;
                             esac
                             ;;
                     esac
@@ -287,20 +330,6 @@ while IFS= read -r line || [ -n "${line}" ]; do
     indent="$(indent_count "${line}")"
     process_line "${indent}" "${line}" 
 done < "${FILE}"
-
-# Replace variable in generated bastille-compose.conf file
-if [ -f "${ENV_FILE}" ]; then
-    while IFS= read -r line || [ -n "${line}" ]; do
-        if printf "%s\n" "${line}" | grep -Eq '^[[:blank:]]*(#|$)'; then
-            continue
-        fi
-        line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
-        name="$(printf "%s\n" "${line}" | cut -d"=" -f1)"
-        value="$(printf "%s\n" "${line}" | cut -d"=" -f2-)"
-        escaped_value="$(printf "%s" "${value}" | sed -e 's/[%&\\]/\\&/g')"
-        sed -i '' "s%\${${name}}%${escaped_value}%g" "${COMPOSE_CONF}"
-    done < "${ENV_FILE}"
-fi
 
 # Determine which services have 'depend' set
 PROJECT_SERVICES_ORDER=""
@@ -369,10 +398,18 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         cmd="$(printf "%s %s %s" "${cmd}" "-M" "${mac_type}")"
     fi
     # Environment
-    env_args="$(grep -E "^${PROJECT_NAME}\.${service}\.environment\.[0-9]+=" "${COMPOSE_CONF}" | while IFS= read -r var; do
-        var="$(printf "%s" "${var}" | sed -e 's/^[^=]*=//' -e 's/\"//g')"
-        printf " --env %s" "$(shell_quote "${var}")"
-    done)"
+    env_lines="$(grep -E "^${PROJECT_NAME}\.${service}\.environment\.[0-9]+=" "${COMPOSE_CONF}")"
+    env_args="$(
+        printf '%s\n' "${env_lines}" | while IFS= read -r var; do
+            [ -z "${var}" ] && continue
+            var="${var#*=}"
+            env_name="${var%%=*}"
+            env_val="${var#*=}"
+            env_val="$(printf '%s' "${env_val}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
+            env_val="$(expand_env_value "${env_val}")"
+            printf " --env %s" "$(shell_quote "${env_name}=${env_val}")"
+        done
+    )"
     cmd="${cmd}${env_args}"
     # Volumes
     vol_args="$(grep -E "^${PROJECT_NAME}\.${service}\.volumes\.[0-9]+=" "${COMPOSE_CONF}" | while IFS= read -r vol; do
@@ -434,3 +471,5 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         done
     fi
 done
+
+rm -f "${COMPOSE_CONF}"

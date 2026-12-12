@@ -212,25 +212,51 @@ process_line() {
                     esac
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
-                environment|volumes|depends_on)
+                environment)
+                    if [ "${IS_LIST}" -eq 1 ]; then
+                        # List form: - KEY=VALUE
+                        case "${RAW_LINE}" in
+                            \"*\") RAW_LINE="${RAW_LINE#\"}"; RAW_LINE="${RAW_LINE%\"}" ;;
+                        esac
+                        case "${RAW_LINE}" in
+                            *=*) ;;
+                            *) error_exit "[ERROR]: 'environment' list items must be KEY=VALUE: ${line}" ;;
+                        esac
+                        case "${RAW_LINE%%=*}" in
+                            ""|*[!A-Za-z0-9_]*) error_exit "[ERROR]: Invalid environment variable name: ${line}" ;;
+                        esac
+                        ENV_ENTRY="${RAW_LINE}"
+                    else
+                        # Map form: KEY: VALUE
+                        case "${line}" in
+                            *": "*) ;;
+                            *) error_exit "[ERROR]: 'environment' without a dash must be KEY: VALUE: ${line}" ;;
+                        esac
+                        case "${LIST_OPTION}" in
+                            ""|[0-9]*|*[!A-Za-z0-9_]*) error_exit "[ERROR]: Invalid environment variable name: ${LIST_OPTION}" ;;
+                        esac
+                        LIST_ITEM=$((LIST_ITEM + 1))
+                        ENV_ENTRY="${LIST_OPTION}=${LIST_VALUE}"
+                    fi
+                    case "${ENV_ENTRY}" in
+                        *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported in environment: ${line}" ;;
+                    esac
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_ITEM}=${ENV_ENTRY}" >> "${COMPOSE_CONF}"
+                    ;;
+                volumes|depends_on)
                     [ "${IS_LIST}" -eq 0 ] && error_exit "[ERROR]: ${SERVICE_OPTION} only supports lists (-): ${line}"
                     RAW_LINE="$(echo "${RAW_LINE}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
                     case "${SERVICE_OPTION}" in
-                        environment)
-                            case "${RAW_LINE}" in
-                                *=*) ;;
-                                *) error_exit "[ERROR]: 'environment' options must be KEY=VALUE: ${line}" ;;
-                            esac
-                            ;;
                         volumes)
                             case "${RAW_LINE}" in
+                                *": "*|*:) error_exit "[ERROR]: 'volumes' options must be HOST:JAIL[:ro]: ${line}" ;;
                                 *:*) ;;
                                 *) error_exit "[ERROR]: 'volumes' options must be HOST:JAIL[:ro]: ${line}" ;;
                             esac
                             ;;
                         depends_on)
-                            case "${RAW_LIST_LINE}" in
-                                *:*) error_exit "[ERROR]: 'depends_on' options must be service names: ${line}" ;;
+                            case "${RAW_LINE}" in
+                                ""|*[!A-Za-z0-9_.-]*) error_exit "[ERROR]: Invalid service name in depends_on: ${line}" ;;
                             esac
                             ;;
                     esac
