@@ -59,6 +59,7 @@ fi
 
 FILE="${PWD}/bastille-compose.yml"
 COMPOSE_CONF="${PWD}/bastille-compose.conf"
+PROJECT_NAME="bastille"
 
 # Validate file existence
 if [ ! -f "${FILE}" ]; then
@@ -68,9 +69,13 @@ fi
 indent_count() {
 
     local line="${1}"
-    local indent="$(printf "%s" "${line}" | sed 's%[^ ].*%%' | wc -c)"
+    local indent="$(printf "%s" "${line}" | sed 's%[^ ].*%%' | wc -c | sed 's/ //g')"
 
     printf "%s\n" "${indent}"
+}
+
+shell_quote() {
+    printf "'%s'" "$(printf '%s' "${1}" | sed "s/'/'\\\\''/g")"
 }
 
 process_line() {
@@ -80,148 +85,194 @@ process_line() {
 
     # Strip leading '-' character if present (this accumulates list items)
     if echo "${line}" | grep -Eq '^[[:blank:]]*\-'; then
-        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[]]:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
-        # This is a line like 'option: value'
-        if echo "${line}" | grep -q ': '; then
-            local option="$(printf "%s\n" "${line}" | awk -F": " '{print $1}')"
-            local value="$(printf "%s\n" "${line}" |  sed "s/^${option}: //")"
-        # This is for environment lines that have an = sign
-        elif echo "${line}" | grep -q '='; then
-            local option="$(printf "%s\n" "${line}" | awk -F"=" '{print $1}')"
-            local value="$(printf "%s\n" "${line}" | cut -d"=" -f2-)"
-        # This is for volume and other lines with no space next to the : character
-        elif echo "${line}" | grep -q ':'; then
-            local option="$(printf "%s\n" "${line}" | awk -F":" '{print $1}')"
-            local value="$(printf "%s\n" "${line}" | cut -d":" -f2-)"
-        # Anything else falls back to option is the same as value
-        else
-            local option="$(printf "%s\n" "${line}")"
-            local value="$(printf "%s\n" "${line}")"
-        fi
-    # Else line is 'option: value'
+        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*-[[:blank:]]*%%g' -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]][[:blank:]]*#.*%%g')"
+        IS_LIST=1
     else
-        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]]*#.*%%g')"
-        # This is a line like 'option: value'
-        if echo "${line}" | grep -q ': '; then
-            local option="$(printf "%s\n" "${line}" | awk -F": " '{print $1}')"
-            local value="$(printf "%s\n" "${line}" |  sed "s/^${option}: //")"
-        # This is for environment lines that have an = sign
-        elif echo "${line}" | grep -q '='; then
-            local option="$(printf "%s\n" "${line}" | awk -F"=" '{print $1}')"
-            local value="$(printf "%s\n" "${line}" | cut -d"=" -f2-)"
-        # This is for volume and other lines with no space next to the : character
-        elif echo "${line}" | grep -q ':'; then
-            local option="$(printf "%s\n" "${line}" | awk -F":" '{print $1}')"
-            local value="$(printf "%s\n" "${line}" | cut -d":" -f2-)"
-        # Anything else falls back to option is the same as value
-        else
-            local option="$(printf "%s\n" "${line}")"
-            local value="$(printf "%s\n" "${line}")"
-        fi
+        local line="$(printf "%s\n" "${line}" | sed -e 's%^[[:blank:]]*%%g' -e 's%[[:blank:]][[:blank:]]*#.*%%g')"
+        IS_LIST=0
     fi
+
+    case "${IS_LIST}:${line}" in
+        ?:*": "*)
+            option="${line%%: *}"
+            value="${line#*: }"
+            ;;
+        1:*)
+            option="${line}"
+            value="${line}"
+            ;;
+        0:*=*)
+            option="${line%%=*}"
+            value="${line#*=}"
+            ;;
+        0:*:*)
+            option="${line%%:*}"
+            value="${line#*:}"
+            ;;
+        *)
+            option="${line}"
+            value="${line}"
+            ;;
+    esac
+
     # Remove leading and trailing""
     local option="$(echo "${option}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
     local value="$(echo "${value}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
 
+    if [ "${IS_LIST}" -eq 1 ] && [ "${SERVICE_HAS_VALUE}" -eq 1 ]; then
+        error_exit "[ERROR]: Service already has an option defined: ${SERVICE_OPTION}:${SERVICE_VALUE}"
+    fi
+
     case ${indent} in
-        *0)
-            case "${line}" in
-                project:*|name:*)
-                    PROJECT_NAME="$(echo ${line} | awk -F": " '{print $2}')"
-                    if [ -n "${PROJECT_NAME}" ]; then
-                        PROJECT_NAME="bastille"
+        0)
+            case "${option}" in
+                project|name)
+                    if [ -n "${value}" ]; then
+                        PROJECT_NAME="${value}"
                     fi
                     ;;
-                services:*)
-                    PROJECT_SERVICES="$(grep '^  [^ ]' ${FILE} | sed -e 's%^[[:blank:]]*%%g' -e 's%:.*$%%g' | paste -sd ' ' -)"
+                services)
+                    PROJECT_SERVICES="$(grep '^  [^ #]' "${FILE}" | sed -e 's%^[[:blank:]]*%%g' -e 's%:.*$%%g' | paste -sd ' ' -)"
                     ;;
-                *:)
-                    error_exit "[ERROR]: Invalid annotation: ${line}"
+                *)
+                    error_exit "[ERROR]: Invalid option: ${option}"
                     ;;
             esac
             ;;
-        *2)
+        2)
+            if [ "${IS_LIST}" -eq 1 ]; then
+                error_exit "[ERROR]: Service names do not support lists (-): ${line}"
+            fi
             SERVICE="${option}"
+            SERVICE_OPTION=""
+            SERVICE_HAS_VALUE=0
             echo "${PROJECT_NAME}.service=${SERVICE}" >> "${COMPOSE_CONF}"
             ;;            
-        *4)
+        4)
+            if [ "${IS_LIST}" -eq 1 ]; then
+                error_exit "[ERROR]: List items must be indented under their option: ${line}"
+            fi
+            LIST_ITEM=0
             SERVICE_OPTION="${option}"
             if [ "${SERVICE_OPTION}" = "container_name" ]; then
                 SERVICE_OPTION="name"
             fi
-            if [ "${SERVICE_OPTION}" = "depend" ] || [ "${SERVICE_OPTION}" = "depends_on" ]; then
-                SERVICE_OPTION="depends"
-            fi
             SERVICE_VALUE="${value}"
+            if [ -n "${SERVICE_VALUE}" ]; then
+                SERVICE_HAS_VALUE=1
+            else
+                SERVICE_HAS_VALUE=0
+            fi
             case "${SERVICE_OPTION}" in
-                name|image|command|entrypoint|network|environment|volumes|ports|depends) ;;
+                name|image|command|entrypoint) ;;
+                network)
+                    if [ -n "${SERVICE_VALUE}" ]; then
+                        error_exit "[ERROR]: 'network' only supports nested values: ${line}"
+                    fi
+                    ;;
+                environment|volumes|ports|depends_on)
+                    if [ -n "${SERVICE_VALUE}" ]; then
+                        error_exit "[ERROR]: '${SERVICE_OPTION}' only supports lists (-): ${line}"
+                    fi
+                    ;;
                 *) error_exit "[ERROR]: Invalid service option: ${SERVICE_OPTION}" ;;
             esac
             if [ -n "${SERVICE_VALUE}" ]; then 
                 echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}=${SERVICE_VALUE}" >> "${COMPOSE_CONF}"
             fi
             ;;
-        *6)
+        6)
             LIST_OPTION="${option}"
             LIST_VALUE="${value}"
+            RAW_LINE="${line}"
+            if [ "${IS_LIST}" -eq 1 ]; then
+                LIST_ITEM=$((LIST_ITEM + 1))
+                case "${line}" in
+                    *": "*) LIST_KEY="${LIST_ITEM}.${LIST_OPTION}" ;;
+                    *)      LIST_KEY="${LIST_ITEM}" ;;
+                esac
+            else
+                LIST_KEY="${LIST_OPTION}"
+            fi
             case "${SERVICE_OPTION}" in
-                name) ;;
-                image) ;;
-                command)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
-                    ;;
-                entrypoint)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                name|image|command|entrypoint)
+                    error_exit "[ERROR]: ${SERVICE_OPTION} does not support nested values: ${line}"
                     ;;
                 network)
+                    [ "${IS_LIST}" -eq 1 ] && error_exit "[ERROR]: network does not support lists (-): ${line}"
                     case "${LIST_OPTION}" in
                         mode)
                             case "${LIST_VALUE}" in
-                                host|nat|shared|vnet|bridge)
-                                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
-                                    ;;
-                                *)
-                                    error_exit "[ERROR]: Invalid mode for ${LIST_OPTION}: ${LIST_VALUE}"
-                                    ;;
+                                host|nat|shared|vnet|bridge) ;;
+                                *) error_exit "[ERROR]: Invalid mode for ${LIST_OPTION}: ${LIST_VALUE}" ;;
                             esac
                             ;;
-                        ip|interface)
-                            echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                        ip|interface|mac_type) ;;
+                        *) error_exit "[ERROR]: Invalid option for ${SERVICE_OPTION}: ${LIST_OPTION}" ;;
+                    esac
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    ;;
+                environment|volumes|depends_on)
+                    [ "${IS_LIST}" -eq 0 ] && error_exit "[ERROR]: ${SERVICE_OPTION} only supports lists (-): ${line}"
+                    RAW_LINE="$(echo "${RAW_LINE}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
+                    case "${SERVICE_OPTION}" in
+                        environment)
+                            case "${RAW_LINE}" in
+                                *=*) ;;
+                                *) error_exit "[ERROR]: 'environment' options must be KEY=VALUE: ${line}" ;;
+                            esac
                             ;;
-                        mac_type)
-                            echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                        volumes)
+                            case "${RAW_LINE}" in
+                                *:*) ;;
+                                *) error_exit "[ERROR]: 'volumes' options must be HOST:JAIL[:ro]: ${line}" ;;
+                            esac
                             ;;
-                        *)
-                            error_exit "[ERROR]: Invalid option for ${SERVICE_OPTION}: ${LIST_OPTION}"
+                        depends_on)
+                            case "${RAW_LIST_LINE}" in
+                                *:*) error_exit "[ERROR]: 'depends_on' options must be service names: ${line}" ;;
+                            esac
                             ;;
                     esac
-                    ;;
-                environment)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
-                    ;;
-                volumes)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_ITEM}=${RAW_LINE}" >> "${COMPOSE_CONF}"
                     ;;
                 ports)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_OPTION}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
+                    [ "${IS_LIST}" -eq 0 ] && error_exit "[ERROR]: ports only supports lists (-): ${line}"
+                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_KEY}=${LIST_VALUE}" >> "${COMPOSE_CONF}"
                     ;;
-                depend|depends|depends_on)
-                    echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}=${LIST_OPTION}" >> "${COMPOSE_CONF}"
+                *)
+                    error_exit "[ERROR]: Invalid option: ${SERVICE_OPTION}"
                     ;;
             esac
             ;;
+        8)
+            if [ "${IS_LIST}" -eq 1 ]; then
+                error_exit "[ERROR]: List items must be indented under their option: ${line}"
+            fi
+            if [ "${SERVICE_OPTION}" != "ports" ]; then
+                error_exit "[ERROR]: Invalid indentation: ${line}"
+            fi
+            if [ "${LIST_ITEM}" -eq 0 ]; then
+                error_exit "[ERROR]: Missing list item before: ${line}"
+            fi
+            case "${option}" in
+                host|jail|protocol) ;;
+                *) error_exit "[ERROR]: Invalid port option: ${option}" ;;
+            esac
+            echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_ITEM}.${option}=${value}" >> "${COMPOSE_CONF}"
+            ;;
         *)
-            error_exit "[ERROR]: Invalid indentaion."
+            error_exit "[ERROR]: Invalid indentation."
             ;;
     esac                        
 }
 
 # Process bastille-compose.yml
 : > "${COMPOSE_CONF}"
-while IFS= read -r line; do
+while IFS= read -r line || [ -n "${line}" ]; do
     if printf '%s\n' "${line}" | grep -Eq '^[[:blank:]]*#'; then
         continue
-    elif printf '%s\n' "${line}" | grep -Eoq '^[[:blank:]]*$'; then
+    elif printf '%s\n' "${line}" | grep -Eq '^[[:blank:]]*$'; then
         continue
     fi
     indent="$(indent_count "${line}")"
@@ -229,22 +280,27 @@ while IFS= read -r line; do
 done < "${FILE}"
 
 # Determine which services have 'depend' set
-PROJECT_SERVICES_ORDER="${PROJECT_SERVICES}"
+PROJECT_SERVICES_ORDER=""
+PROJECT_SERVICES_PAIRS=""
+if [ -z "${PROJECT_SERVICES}" ]; then
+    error_exit "[ERROR]: No services defined."
+fi
 for service in ${PROJECT_SERVICES}; do
-    depends="$(grep "^${PROJECT_NAME}\.${service}\.depend=" "${COMPOSE_CONF}" | cut -d"=" -f2)"
+    PROJECT_SERVICES_PAIRS="$(printf '%s\n%s %s' "${PROJECT_SERVICES_PAIRS}" "${service}" "${service}")"
+    depends="$(grep -E "^${PROJECT_NAME}\.${service}\.depends_on\.[0-9]+=" "${COMPOSE_CONF}" | cut -d"=" -f2)"
     for depend in ${depends}; do
-        PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | tr ' ' '\n' | grep -vw "${depend}" | tr '\n' ' ')"
-        PROJECT_SERVICES_ORDER="${depend} ${PROJECT_SERVICES_ORDER}"
+        if ! echo "${PROJECT_SERVICES}" | tr ' ' '\n' | grep -qxw "${depend}"; then
+            error_exit "[ERROR]: Service is not part of the stack: ${depend}"
+        fi
+        PROJECT_SERVICES_PAIRS="$(printf '%s\n%s %s' "${PROJECT_SERVICES_PAIRS}" "${depend}" "${service}")"
     done
 done
-PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_ORDER}" | tr ' ' '\n' | tail -r)"
+PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_PAIRS}" | tsort | tail -r)"
 
 for service in ${PROJECT_SERVICES_ORDER}; do
     jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
+    [ -z "${jail_name}" ] && error_exit "[ERROR]: No name specified for service: ${service}"
     if ! bastille destroy -fay "${jail_name}"; then
-        error_continue "[ERROR]: Failed to destroy jail: ${jail_name}"
+        error_continue "[ERROR]: Failed to destroy service: ${jail_name}"
     fi
 done
-
-# Cleanup
-[ -f "${COMPOSE_CONF}" ] && rm "${COMPOSE_CONF}"

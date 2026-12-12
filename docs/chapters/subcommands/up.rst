@@ -11,9 +11,9 @@ OCI jail in ``${PWD}``. We will use audiobookshelf from daemonless.io as an exam
       name: audiobookshelf
       image: "ghcr.io/daemonless/audiobookshelf:latest"
       network:
-        - mode: nat
-        - interface: bastille0
-        - ip: 10.1.1.2
+        mode: nat
+        interface: bastille0
+        ip: 10.1.1.2
       environment:
         - PUID=1000  # User ID for the application process
         - PGID=1000  # Group ID for the application process
@@ -48,7 +48,7 @@ Supported Annotations
 
 Bastille supports the following annotations, including their indentation level.
 The indentation levels are important. Bastille will not detect any indents beyond
-0, 2, 4 and 6.
+0, 2, 4, 6 and 8.
 
 .. code-block:: yaml
 
@@ -60,10 +60,10 @@ The indentation levels are important. Bastille will not detect any indents beyon
       command: COMMAND
       entrypoint: ENTRYPOINT
       network:
-        - mode: MODE
-        - interface: INTERFACE
-        - ip: IP
-        - mac_type: TYPE
+        mode: MODE
+        interface: INTERFACE
+        ip: IP
+        mac_type: TYPE
       ports:
         - HOST:JAIL
       environment:
@@ -71,7 +71,7 @@ The indentation levels are important. Bastille will not detect any indents beyon
         - KEY2=VALUE2
       volumes:
         - /host/path:/jail/path
-      depends:
+      depends_on:
         - generic_service_2
 
 ``project:`` This can be any generic name for your project stack. This option
@@ -121,20 +121,32 @@ This option is ignored if ``mode`` is not ``vnet`` or ``bridge``.
 ``ports:`` This option must be indented by 4 spaces. Any following lines
 must be in the format of ``- HOST_PORT:JAIL_PORT`` and must be indented
 by 6 spaces. You can also do ``- HOST_PORT:JAIL_PORT/PROTOCOL``.
-The default is to use tcp.
+The default is to use tcp. Ports can also be as shown below:
+
+.. code-block:: yaml
+
+      ports:
+        - host: 8000
+          jail: 8000
+          protocol: udp
+
+The dash (``-``) character starts a list, which Bastille will auto-detect
+and handle the options appropriately.
 
 ``environment:`` This option must be indented by 4 spaces. Any following lines
 must be in the format of ``- VAR=VALUE`` and must be indented by 6 spaces.
+All environment options must start with a dash (``-``).
 
 ``volumes:`` This option must be indented by 4 spaces. Any following lines
 must be in the format of ``- HOST_PATH:JAIL_PATH`` and must be indented by 6 spaces.
 You can also do ``- HOST_PATH:JAIL_PATH:ro`` to make the mount be read-only.
+All volume options must start with a dash (``-``).
 
-``depends:`` This option must be indented by 4 spaces. Any following lines
+``depends_on:`` This option must be indented by 4 spaces. Any following lines
 must be in the format of ``- service_name`` and must be indented by 6 spaces.
-Any ``service_name`` defined under ``depends`` must also be included in the
-stack. You can also use ``depends`` or ``depends_on`` to make it easier to
-work with already existing ``*-compose.yml`` files.
+Any ``service_name`` defined under ``depends_on`` must also be included in the
+stack. Any services underneath the ``depends_on`` options must
+start with a dash (``-``).
 
 Bastille will create a jail for each ``service``, and name it after the
 service defined name. If ports are specified, and mode is set to ``nat``, Bastille
