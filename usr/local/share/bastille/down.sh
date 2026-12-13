@@ -368,12 +368,14 @@ for service in ${PROJECT_SERVICES}; do
         PROJECT_SERVICES_PAIRS="$(printf '%s\n%s %s' "${PROJECT_SERVICES_PAIRS}" "${depend}" "${service}")"
     done
 done
-PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_PAIRS}" | tsort | tail -r)"
+PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_PAIRS}" | tsort -q | tail -r)"
 
 for service in ${PROJECT_SERVICES_ORDER}; do
     jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
     [ -z "${jail_name}" ] && error_continue "[ERROR]: No name specified for service: ${service}"
-    if ! bastille destroy -fay "${jail_name}"; then
-        error_continue "[ERROR]: Failed to destroy service: ${jail_name}"
+    if [ -f "${bastille_jailsdir}/${jail_name}/jail.conf" ]; then
+        if ! bastille destroy -fay "${jail_name}"; then
+            error_continue "[ERROR]: Failed to destroy service: ${jail_name}"
+        fi
     fi
 done
