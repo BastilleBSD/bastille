@@ -272,11 +272,9 @@ change_name() {
 	fi
 
     # Update jail conf files
-    update_jailconf
-    update_fstab "${TARGET}" "${NEWNAME}"
-
-    # Check exit status and notify
-    if [ "$?" -ne 0 ]; then
+    if ! update_jailconf ||
+       ! update_fstab "${TARGET}" "${NEWNAME}"
+    then
         error_exit "[ERROR]: An error has occurred while attempting to rename '${TARGET}'."
     else
         info 2 "Renamed '${TARGET}' to '${NEWNAME}' successfully."
