@@ -11,8 +11,8 @@ as a list of popular managers and their status on each option.
 +--------------+-------------+--------------+-----------+-----------+-----------+
 | Feature      | BastilleBSD | Appjail      | pot       | ezjail    | iocage    |
 +==============+=============+==============+===========+===========+===========+
-| OCI          | No          | Yes          | No        | No        | No        |
-| Compliant    |             |              |           |           |           |
+| OCI          | Yes         | Yes          | No        | No        | No        |
+| Support      |             |              |           |           |           |
 +--------------+-------------+--------------+-----------+-----------+-----------+
 | Writen In    | Bourne      | Bourne       | Bourne    | Bourne    | Bourne    |
 |              | Shell       | Shell, C     | Shell,    | Shell     | Shell,    |
@@ -27,7 +27,7 @@ as a list of popular managers and their status on each option.
 |              | thick,      | thick,       |           |           | thick     |
 |              | empty,      | empty,       |           |           |           |
 |              | clone,      | linux+de     |           |           |           |
-|              | Linux       | bootstrap    |           |           |           |
+|              | linux,      | bootstrap    |           |           |           |
 +--------------+-------------+--------------+-----------+-----------+-----------+
 | Jail         | Yes         | Yes          | Yes       | No        | Yes       |
 | Dependency   |             |              |           |           |           |
