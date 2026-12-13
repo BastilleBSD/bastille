@@ -1,0 +1,10 @@
+# unit-tests/scripts
+
+ARG TMP=/tmp/tests
+
+CMD mkdir -p ${TMP}
+CP *.sh ${TMP}
+CMD for script in $(ls ${TMP}); do \
+        chmod +x ${TMP}/${script}; \
+        sh ${TMP}/${script}; \
+    done

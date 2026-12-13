@@ -528,8 +528,15 @@ clone_jail() {
 	fi
 
     # Generate jail configuration files
-    update_jailconf
-    update_fstab "${TARGET}" "${NEWNAME}"
+    if ! update_jailconf; then
+        ERRORS=$((ERRORS +1))
+    fi
+    if ! update_fstab "${TARGET}" "${NEWNAME}"; then
+        ERRORS=$((ERRORS +1))
+    fi
+    if ! update_rctl "${TARGET}" "${NEWNAME}"; then
+        ERRORS=$((ERRORS +1))
+    fi
 
     # Display exit status
     if [ "${ERRORS}" -ne 0 ]; then
