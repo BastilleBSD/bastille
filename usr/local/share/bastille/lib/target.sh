@@ -163,15 +163,15 @@ set_target_single() {
             error_exit "[ERROR]: JID not found: ${target}"
         fi
     elif ! check_target_exists "${target}"; then
-            if jail_autocomplete "${target}" > /dev/null; then
-                target="$(jail_autocomplete ${target})"
-            elif [ $? -eq 2 ]; then
-                error_exit "[ERROR]: Jail not found: ${target}"
-            else
-                echo
-                json_error "[ERROR]: Multiple jails match the target."
-                exit 1
-            fi
+        if jail_autocomplete "${target}" > /dev/null; then
+            target="$(jail_autocomplete ${target})"
+        elif [ $? -eq 2 ]; then
+            error_exit "[ERROR]: Jail not found: ${target}"
+        else
+            echo
+            json_error "[ERROR]: Multiple jails match the target."
+            exit 1
+        fi
     fi
     TARGET="${target}"
     JAILS="${target}"
