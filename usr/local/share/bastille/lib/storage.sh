@@ -78,6 +78,6 @@ update_fstab() {
     if [ -f "${fstab}" ]; then
         sed -i '' "s|${bastille_jailsdir}/${oldname}/root/|${bastille_jailsdir}/${newname}/root/|" "${fstab}"
     else
-        error_notify "Error: Failed to update fstab: ${newmane}"
+        error_notify "Error: Failed to update fstab: ${newname}"
     fi
 }
