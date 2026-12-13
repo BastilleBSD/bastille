@@ -59,7 +59,13 @@ fi
 
 FILE="${PWD}/bastille-compose.yml"
 COMPOSE_CONF="${PWD}/bastille-compose.conf"
+ENV_FILE="${PWD}/.env"
 PROJECT_NAME="bastille"
+SERVICE_HAS_VALUE=0
+
+trap 'rm -f "${COMPOSE_CONF}"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Validate file existence
 if [ ! -f "${FILE}" ]; then
@@ -76,6 +82,14 @@ indent_count() {
 
 shell_quote() {
     printf "'%s'" "$(printf '%s' "${1}" | sed "s/'/'\\\\''/g")"
+}
+
+expand_env_value() {
+    local esc="$(printf '%s' "${1}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/[$][$]/__BSL_DOLLAR__/g')"
+    /usr/bin/env -i /bin/sh -c '
+        eval "$1"
+        eval "printf %s \"$2\""
+    ' sh "${ENV_SAFE}" "${esc}" | sed 's/__BSL_DOLLAR__/$/g'
 }
 
 process_line() {
@@ -118,6 +132,12 @@ process_line() {
     # Remove leading and trailing""
     local option="$(echo "${option}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
     local value="$(echo "${value}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
+
+    # Expand ${...} in the value now that the line has been split
+    case "${value}" in
+        *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported: ${line}" ;;
+        *'$'*) value="$(expand_env_value "${value}")" ;;
+    esac
 
     if [ "${IS_LIST}" -eq 1 ] && [ "${SERVICE_HAS_VALUE}" -eq 1 ]; then
         error_exit "[ERROR]: Service already has an option defined: ${SERVICE_OPTION}:${SERVICE_VALUE}"
@@ -185,6 +205,10 @@ process_line() {
             LIST_OPTION="${option}"
             LIST_VALUE="${value}"
             RAW_LINE="${line}"
+            case "${RAW_LINE}" in
+                *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported: ${line}" ;;
+                *'$'*) RAW_LINE="$(expand_env_value "${RAW_LINE}")" ;;
+            esac
             if [ "${IS_LIST}" -eq 1 ]; then
                 LIST_ITEM=$((LIST_ITEM + 1))
                 case "${line}" in
@@ -238,9 +262,6 @@ process_line() {
                         LIST_ITEM=$((LIST_ITEM + 1))
                         ENV_ENTRY="${LIST_OPTION}=${LIST_VALUE}"
                     fi
-                    case "${ENV_ENTRY}" in
-                        *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported in environment: ${line}" ;;
-                    esac
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_ITEM}=${ENV_ENTRY}" >> "${COMPOSE_CONF}"
                     ;;
                 volumes|depends_on)
@@ -293,6 +314,32 @@ process_line() {
     esac                        
 }
 
+ENV_SAFE=""
+if [ -f "${ENV_FILE}" ]; then
+    while IFS= read -r env_line || [ -n "${env_line}" ]; do
+        env_line="$(printf '%s' "${env_line}" | tr -d '\r' | sed -e 's/^[[:blank:]]*//' -e 's/[[:blank:]]*$//')"
+        case "${env_line}" in
+            ""|"#"*) continue ;;
+        esac
+        env_line="${env_line#export }"
+        case "${env_line}" in
+            *=*) ;;
+            *) continue ;;
+        esac
+        env_key="${env_line%%=*}"
+        env_val="${env_line#*=}"
+        case "${env_key}" in
+            ""|[0-9]*|*[!A-Za-z0-9_]*) error_exit "[ERROR]: Invalid key in ${ENV_FILE}: ${env_key}" ;;
+        esac
+        case "${env_val}" in
+            \"*\") env_val="${env_val#\"}"; env_val="${env_val%\"}" ;;
+            \'*\') env_val="${env_val#\'}"; env_val="${env_val%\'}" ;;
+            *) env_val="$(printf '%s' "${env_val}" | sed 's/[[:blank:]][[:blank:]]*#.*//')" ;;
+        esac
+        ENV_SAFE="${ENV_SAFE}${env_key}=$(shell_quote "${env_val}");"
+    done < "${ENV_FILE}"
+fi
+
 # Process bastille-compose.yml
 : > "${COMPOSE_CONF}"
 while IFS= read -r line || [ -n "${line}" ]; do
@@ -316,7 +363,7 @@ for service in ${PROJECT_SERVICES}; do
     depends="$(grep -E "^${PROJECT_NAME}\.${service}\.depends_on\.[0-9]+=" "${COMPOSE_CONF}" | cut -d"=" -f2)"
     for depend in ${depends}; do
         if ! echo "${PROJECT_SERVICES}" | tr ' ' '\n' | grep -qxw "${depend}"; then
-            error_exit "[ERROR]: Service is not part of the stack: ${depend}"
+            error_continue "[ERROR]: Service is not part of the stack: ${depend}"
         fi
         PROJECT_SERVICES_PAIRS="$(printf '%s\n%s %s' "${PROJECT_SERVICES_PAIRS}" "${depend}" "${service}")"
     done
@@ -325,7 +372,7 @@ PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_PAIRS}" | tsort | ta
 
 for service in ${PROJECT_SERVICES_ORDER}; do
     jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
-    [ -z "${jail_name}" ] && error_exit "[ERROR]: No name specified for service: ${service}"
+    [ -z "${jail_name}" ] && error_continue "[ERROR]: No name specified for service: ${service}"
     if ! bastille destroy -fay "${jail_name}"; then
         error_continue "[ERROR]: Failed to destroy service: ${jail_name}"
     fi

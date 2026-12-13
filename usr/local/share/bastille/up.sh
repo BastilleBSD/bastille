@@ -75,14 +75,13 @@ ENV_FILE="${PWD}/.env"
 PROJECT_NAME="bastille"
 SERVICE_HAS_VALUE=0
 
+trap 'rm -f "${COMPOSE_CONF}"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 # Validate file existence
 if [ ! -f "${FILE}" ]; then
     error_exit "[ERROR]: File not found: ${FILE}"
-fi
-
-# Validate env file
-if [ -f "${ENV_FILE}" ]; then
-    ( . "${ENV_FILE}" ) >/dev/null 2>&1 || error_exit "[ERROR]: Failed to load file: ${ENV_FILE}"
 fi
 
 indent_count() {
@@ -98,11 +97,11 @@ shell_quote() {
 }
 
 expand_env_value() {
-    local esc="$(printf '%s' "${1}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
+    local esc="$(printf '%s' "${1}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/[$][$]/__BSL_DOLLAR__/g')"
     /usr/bin/env -i /bin/sh -c '
-        [ -f "$1" ] && . "$1"
+        eval "$1"
         eval "printf %s \"$2\""
-    ' sh "${ENV_FILE}" "${esc}"
+    ' sh "${ENV_SAFE}" "${esc}" | sed 's/__BSL_DOLLAR__/$/g'
 }
 
 process_line() {
@@ -327,6 +326,32 @@ process_line() {
     esac                        
 }
 
+ENV_SAFE=""
+if [ -f "${ENV_FILE}" ]; then
+    while IFS= read -r env_line || [ -n "${env_line}" ]; do
+        env_line="$(printf '%s' "${env_line}" | tr -d '\r' | sed -e 's/^[[:blank:]]*//' -e 's/[[:blank:]]*$//')"
+        case "${env_line}" in
+            ""|"#"*) continue ;;
+        esac
+        env_line="${env_line#export }"
+        case "${env_line}" in
+            *=*) ;;
+            *) continue ;;
+        esac
+        env_key="${env_line%%=*}"
+        env_val="${env_line#*=}"
+        case "${env_key}" in
+            ""|[0-9]*|*[!A-Za-z0-9_]*) error_exit "[ERROR]: Invalid key in ${ENV_FILE}: ${env_key}" ;;
+        esac
+        case "${env_val}" in
+            \"*\") env_val="${env_val#\"}"; env_val="${env_val%\"}" ;;
+            \'*\') env_val="${env_val#\'}"; env_val="${env_val%\'}" ;;
+            *) env_val="$(printf '%s' "${env_val}" | sed 's/[[:blank:]][[:blank:]]*#.*//')" ;;
+        esac
+        ENV_SAFE="${ENV_SAFE}${env_key}=$(shell_quote "${env_val}");"
+    done < "${ENV_FILE}"
+fi
+
 # Process bastille-compose.yml
 : > "${COMPOSE_CONF}"
 while IFS= read -r line || [ -n "${line}" ]; do
@@ -403,7 +428,7 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         error_exit "[ERROR]: No network mode defined for service: ${service}"
     fi
     if [ -n "${mac_type}" ]; then
-        cmd="$(printf "%s %s %s" "${cmd}" "-M" "${mac_type}")"
+        cmd="$(printf "%s %s %s" "${cmd}" "-M" "$(shell_quote "${mac_type}")")"
     fi
     # Environment
     env_args="$(grep -E "^${PROJECT_NAME}\.${service}\.environment\.[0-9]+=" "${COMPOSE_CONF}" | while IFS= read -r var; do
@@ -429,10 +454,10 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     if [ -n "${entrypoint}" ]; then
         cmd="$(printf "%s %s %s" "${cmd}" "--entrypoint" "$(shell_quote "${entrypoint}")")"
     fi
-    cmd="$(printf "%s %s" "${cmd}" "${jail_name}")"
-    cmd="$(printf "%s %s" "${cmd}" "${image}")"
-    cmd="$(printf "%s %s" "${cmd}" "${ip}")"
-    [ -n "${interface}" ] && cmd="$(printf "%s %s" "${cmd}" "${interface}")"
+    cmd="$(printf "%s %s" "${cmd}" "$(shell_quote "${jail_name}")")"
+    cmd="$(printf "%s %s" "${cmd}" "$(shell_quote "${image}")")"
+    cmd="$(printf "%s %s" "${cmd}" "$(shell_quote "${ip}")")"
+    [ -n "${interface}" ] && cmd="$(printf "%s %s" "${cmd}" "$(shell_quote "${interface}")")"
 
     eval "${cmd}" || exit 1
 
@@ -471,5 +496,3 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         done
     fi
 done
-
-trap 'rm -f "${COMPOSE_CONF}"; exit 1' INT TERM EXIT
