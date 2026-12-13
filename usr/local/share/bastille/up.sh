@@ -380,7 +380,7 @@ for service in ${PROJECT_SERVICES}; do
         PROJECT_SERVICES_PAIRS="$(printf '%s\n%s %s' "${PROJECT_SERVICES_PAIRS}" "${depend}" "${service}")"
     done
 done
-PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_PAIRS}" | tsort)"
+PROJECT_SERVICES_ORDER="$(printf '%s\n' "${PROJECT_SERVICES_PAIRS}" | tsort -q)"
 
 for service in ${PROJECT_SERVICES_ORDER}; do
     jail_name="$(grep -E "^${PROJECT_NAME}\.${service}\.name=" "${COMPOSE_CONF}" | cut -d"=" -f2-)"
