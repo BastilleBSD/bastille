@@ -98,10 +98,11 @@ shell_quote() {
 }
 
 expand_env_value() {
+    local esc="$(printf '%s' "${1}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
     /usr/bin/env -i /bin/sh -c '
         [ -f "$1" ] && . "$1"
         eval "printf %s \"$2\""
-    ' sh "${ENV_FILE}" "${1}"
+    ' sh "${ENV_FILE}" "${esc}"
 }
 
 process_line() {
@@ -144,6 +145,12 @@ process_line() {
     # Remove leading and trailing""
     local option="$(echo "${option}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
     local value="$(echo "${value}" | sed -e 's%^[[:blank:]]*"%%g' -e 's%"[[:blank:]]*$%%g')"
+
+    # Expand ${...} in the value now that the line has been split
+    case "${value}" in
+        *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported: ${line}" ;;
+        *'$'*) value="$(expand_env_value "${value}")" ;;
+    esac
 
     if [ "${IS_LIST}" -eq 1 ] && [ "${SERVICE_HAS_VALUE}" -eq 1 ]; then
         error_exit "[ERROR]: Service already has an option defined: ${SERVICE_OPTION}:${SERVICE_VALUE}"
@@ -211,6 +218,10 @@ process_line() {
             LIST_OPTION="${option}"
             LIST_VALUE="${value}"
             RAW_LINE="${line}"
+            case "${RAW_LINE}" in
+                *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported: ${line}" ;;
+                *'$'*) RAW_LINE="$(expand_env_value "${RAW_LINE}")" ;;
+            esac
             if [ "${IS_LIST}" -eq 1 ]; then
                 LIST_ITEM=$((LIST_ITEM + 1))
                 case "${line}" in
@@ -264,9 +275,6 @@ process_line() {
                         LIST_ITEM=$((LIST_ITEM + 1))
                         ENV_ENTRY="${LIST_OPTION}=${LIST_VALUE}"
                     fi
-                    case "${ENV_ENTRY}" in
-                        *'`'*|*'$('*) error_exit "[ERROR]: Command substitution is not supported in environment: ${line}" ;;
-                    esac
                     echo "${PROJECT_NAME}.${SERVICE}.${SERVICE_OPTION}.${LIST_ITEM}=${ENV_ENTRY}" >> "${COMPOSE_CONF}"
                     ;;
                 volumes|depends_on)
@@ -398,18 +406,10 @@ for service in ${PROJECT_SERVICES_ORDER}; do
         cmd="$(printf "%s %s %s" "${cmd}" "-M" "${mac_type}")"
     fi
     # Environment
-    env_lines="$(grep -E "^${PROJECT_NAME}\.${service}\.environment\.[0-9]+=" "${COMPOSE_CONF}")"
-    env_args="$(
-        printf '%s\n' "${env_lines}" | while IFS= read -r var; do
-            [ -z "${var}" ] && continue
-            var="${var#*=}"
-            env_name="${var%%=*}"
-            env_val="${var#*=}"
-            env_val="$(printf '%s' "${env_val}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
-            env_val="$(expand_env_value "${env_val}")"
-            printf " --env %s" "$(shell_quote "${env_name}=${env_val}")"
-        done
-    )"
+    env_args="$(grep -E "^${PROJECT_NAME}\.${service}\.environment\.[0-9]+=" "${COMPOSE_CONF}" | while IFS= read -r var; do
+        var="${var#*=}"
+        printf " --env %s" "$(shell_quote "${var}")"
+    done)"
     cmd="${cmd}${env_args}"
     # Volumes
     vol_args="$(grep -E "^${PROJECT_NAME}\.${service}\.volumes\.[0-9]+=" "${COMPOSE_CONF}" | while IFS= read -r vol; do
@@ -472,4 +472,4 @@ for service in ${PROJECT_SERVICES_ORDER}; do
     fi
 done
 
-rm -f "${COMPOSE_CONF}"
+trap 'rm -f "${COMPOSE_CONF}"; exit 1' INT TERM EXIT
