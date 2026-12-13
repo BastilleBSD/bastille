@@ -604,14 +604,10 @@ list_release() {
                     if pkg -r "${bastille_releasesdir}/${release}" which /usr/bin/uname > /dev/null 2>&1; then
                         info 2 "${release_patch} (pkgbase)"
                     else
-                        info 2 "${release_patch}"
+                        info 2 "${release_patch} (legacy)"
                     fi
                 else
-                    if pkg -r "${bastille_releasesdir}/${release}" which /usr/bin/uname > /dev/null 2>&1; then
-                        info 2 "${release} (pkgbase)"
-                    else
-                        info 2 "${release}"
-                    fi
+                    info 2 "${release}"
                 fi
             fi
         done
