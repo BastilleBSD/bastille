@@ -71,3 +71,14 @@ can run ``bastille bootstrap noble``.
 
 Note that Linux distributions are still experimental, and might not fuction as well as standard
 FreeBSD releases.
+
+OCI Images
+----------
+
+Bastille added support to bootstrap and run OCI images in version 1.5.0. To bootstrap an OCI
+image, run ``bastille bootstrap ghcr.io/daemonless/audiobookshelf`` for example. You can also
+include the tag as in ``bastille bootstrap ghcr.io/daemonless/audiobookshelf:latest``. If no
+tag is supplied, Bastille will default to ``:latest``.
+See :doc:`/chapters/jails/jail-types`.
+
+Note that OCI jails are still experimental.

@@ -16,6 +16,13 @@ Thin Jails
 Use ``bastille update RELEASE`` to update the release that any thin jails
 are based on with the latest patches and security updates.
 
+OCI Jails
+---------
+
+Use ``bastille update TARGET`` to update an OCI jail. This will first update
+the image the jail is based on, then update the jail from the newly updated
+image.
+
 Revert Upgrade / Downgrade Process
 ==================================
 

@@ -28,6 +28,13 @@ It is not possible to upgrade a release to a new minor or major version. Bastill
 keeps each version in its own directory, so if you need the next minor version
 of a release, use the ``bastille bootstrap`` command to bootstrap it.
 
+Update an OCI Image
+-------------------
+
+To update an OCI image, use ``bastille bootstrap IMAGE``. This will pull the latest
+version. Note that updating an OCI jail will first update the image the jail is based
+on, then update the jail with the new image contents.
+
 Converting a Legacy Release to Pkgbase
 ======================================
 
