@@ -68,6 +68,7 @@ fi
 
 TARGET="${1}"
 NEWNAME="${2}"
+ERRORS=0
 
 bastille_root_check
 set_target_single "${TARGET}"
@@ -227,26 +228,6 @@ update_jailconf_vnet() {
     fi
 }
 
-update_rctl() {
-
-    local rctl_conf="${bastille_jailsdir}/${NEWNAME}/rctl.conf"
-    local limits=""
-    local escaped_target=""
-
-    if [ -s "${rctl_conf}" ]; then
-        if [ "$(sysctl -n kern.racct.enable 2>/dev/null)" = "1" ]; then
-            while read -r limits || [ -n "${limits}" ]; do
-                case "${limits}" in
-                    ""|\#*) continue ;;
-                    *) rctl -r "${limits}" 2>/dev/null ;;
-                esac
-            done < "${rctl_conf}"
-        fi
-        escaped_target="$(printf '%s\n' "${TARGET}" | sed 's/[.[\*^$]/\\&/g')"
-        sed -i '' "s|^jail:${escaped_target}:|jail:${NEWNAME}:|" "${rctl_conf}"
-    fi
-}
-
 change_name() {
 
     # Attempt container name change
@@ -292,10 +273,17 @@ change_name() {
     fi
 
     # Update jail conf files
-    if ! update_jailconf ||
-       ! update_fstab "${TARGET}" "${NEWNAME}" ||
-       ! update_rctl
-    then
+    if ! update_jailconf; then
+        ERRORS=$((ERRORS +1))
+    fi
+    if ! update_fstab "${TARGET}" "${NEWNAME}"; then
+        ERRORS=$((ERRORS +1))
+    fi
+    if ! update_rctl "${TARGET}" "${NEWNAME}"; then
+        ERRORS=$((ERRORS +1))
+    fi
+
+    if [ "${ERRORS}" -ne 0 ]; then
         error_exit "[ERROR]: An error has occurred while attempting to rename '${TARGET}'."
     else
         info 2 "Renamed '${TARGET}' to '${NEWNAME}' successfully."

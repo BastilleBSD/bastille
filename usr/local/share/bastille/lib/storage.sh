@@ -81,3 +81,25 @@ update_fstab() {
         error_notify "Error: Failed to update fstab: ${newname}"
     fi
 }
+
+update_rctl() {
+
+    local oldname="${1}"
+    local newname="${2}"
+    local rctl_conf="${bastille_jailsdir}/${newname}/rctl.conf"
+    local limits=""
+    local escaped_target=""
+
+    if [ -s "${rctl_conf}" ]; then
+        if [ "$(sysctl -n kern.racct.enable 2>/dev/null)" = "1" ]; then
+            while read -r limits || [ -n "${limits}" ]; do
+                case "${limits}" in
+                    ""|\#*) continue ;;
+                    *) rctl -r "${limits}" 2>/dev/null ;;
+                esac
+            done < "${rctl_conf}"
+        fi
+        escaped_target="$(printf '%s\n' "${oldname}" | sed 's/[.[\*^$]/\\&/g')"
+        sed -i '' "s|^jail:${escaped_target}:|jail:${newname}:|" "${rctl_conf}"
+    fi
+}
