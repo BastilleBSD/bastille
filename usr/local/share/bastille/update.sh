@@ -578,6 +578,11 @@ image_update() {
         fi
         NEW_IMAGE_VERSION="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
         echo "${NEW_IMAGE_VERSION}" > "${bastille_imagesdir}/${IMAGE_DIR}/version"
+
+        # Unmount and remove container (image stays)
+        buildah --root "${bastille_cachedir}/images" umount "${container}" > /dev/null 2>&1
+        buildah --root "${bastille_cachedir}/images" rm "${container}" > /dev/null 2>&1
+
         info 1 "\nImage updated: ${IMAGE}"
     fi
 }
