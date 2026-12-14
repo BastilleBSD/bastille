@@ -216,7 +216,7 @@ jail_update() {
                 error_exit "Use [-a|--auto] to auto-start the jail."
             fi
             info 1 "\n[${TARGET}]:"
-            cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/*" "${bastille_jailsdir}/${jailname}/root/"
+            cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/." "${bastille_jailsdir}/${jailname}/root/"
             sysrc -f "${bastille_jailsdir}/${jailname}/settings.conf" image_version="${NEW_IMAGE_VERSION}" >/dev/null 2>&1
             UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
             if [ -n "${UPDATED_RELEASE}" ]; then
@@ -571,7 +571,7 @@ image_update() {
             buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
             error_exit "[ERROR]: Failed to mount image: ${IMAGE}"
         fi
-        if ! cp -af "${mount}"/* "${bastille_imagesdir}/${IMAGE_DIR}/root/"; then
+        if ! cp -af "${mount}/." "${bastille_imagesdir}/${IMAGE_DIR}/root/"; then
             buildah --root "${bastille_cachedir}/images" umount "${container}" >/dev/null 2>&1
             buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
             error_exit "[ERROR]: Failed to extract image: ${IMAGE}"
