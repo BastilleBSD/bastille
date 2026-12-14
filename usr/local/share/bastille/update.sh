@@ -218,7 +218,6 @@ jail_update() {
             info 1 "\n[${TARGET}]:"
             chflags -R noschg "${bastille_jailsdir}/${jailname}/root"
             cp -af "${bastille_imagesdir}/${IMAGE_DIR}/root/." "${bastille_jailsdir}/${jailname}/root/"
-            chflags -R noschg "${bastille_jail_base}"
             sysrc -f "${bastille_jailsdir}/${jailname}/settings.conf" image_version="${NEW_IMAGE_VERSION}" >/dev/null 2>&1
             UPDATED_RELEASE="$(${bastille_jailsdir}/${TARGET}/root/bin/freebsd-version 2>/dev/null)"
             if [ -n "${UPDATED_RELEASE}" ]; then
