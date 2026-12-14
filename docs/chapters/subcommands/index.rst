@@ -14,6 +14,7 @@ Bastille sub-commands
    cp
    create
    destroy
+   down
    edit
    etcupdate
    export
@@ -22,6 +23,7 @@ Bastille sub-commands
    jcp
    limits
    list
+   logs
    migrate
    monitor
    mount
