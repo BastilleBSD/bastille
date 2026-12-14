@@ -199,7 +199,7 @@ jail_update() {
             error_exit "[ERROR]: Image not found: ${IMAGE}"
         fi
 
-        if ! bastille -q update "${IMAGE}" >/dev/null 2>/dev/null; then
+        if ! bastille update "${IMAGE}"; then
             error_exit "[ERROR]: Failed to update image: ${IMAGE}"
         fi
 
