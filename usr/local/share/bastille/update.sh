@@ -562,6 +562,20 @@ image_update() {
     if [ "${OLD_IMAGE_MANIFEST}" = "${NEW_IMAGE_MANIFEST}" ]; then
         info 1 "\nImage is on latest version: ${IMAGE}"
     else
+        local container="$(buildah --root "${bastille_cachedir}/images" from "${IMAGE}")"
+        if [ -z "${container}" ]; then
+            error_exit "[ERROR]: Failed to load image: ${IMAGE}"
+        fi
+        local mount="$(buildah --root "${bastille_cachedir}/images" mount "${container}")"
+        if [ -z "${mount}" ] || [ ! -d "${mount}" ]; then
+            buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
+            error_exit "[ERROR]: Failed to mount image: ${IMAGE}"
+        fi
+        if ! cp -af "${mount}"/* "${bastille_imagesdir}/${IMAGE_DIR}/root/"; then
+            buildah --root "${bastille_cachedir}/images" umount "${container}" >/dev/null 2>&1
+            buildah --root "${bastille_cachedir}/images" rm "${container}" >/dev/null 2>&1
+            error_exit "[ERROR]: Failed to extract image: ${IMAGE}"
+        fi
         NEW_IMAGE_VERSION="$(buildah --root "${bastille_cachedir}/images" inspect --type image "${IMAGE}" | jq -r '.OCIv1.config.Labels["org.opencontainers.image.version"]')"
         echo "${NEW_IMAGE_VERSION}" > "${bastille_imagesdir}/${IMAGE_DIR}/version"
         info 1 "\nImage updated: ${IMAGE}"
