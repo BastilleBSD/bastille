@@ -595,13 +595,13 @@ HW_MACHINE_ARCH="$(sysctl hw.machine_arch | awk '{ print $2 }')"
 # JAIL or RELEASE
 UPDATE_TARGET=""
 case "${TARGET}" in
-    templates|TEMPLATES)
-        UPDATE_TARGET="TEMPLATES"
-        ;;
     *ghcr.io*|*docker.io*)
         PLATFORM_OS="OCI"
         NAME_VERIFY="$(echo "${TARGET}" | sed 's%^https\{0,1\}://%%g')"
         UPDATE_TARGET="IMAGE"
+        ;;
+    templates|TEMPLATES)
+        UPDATE_TARGET="TEMPLATES"
         ;;
     */*)
         BASTILLE_TEMPLATE="${TARGET}"

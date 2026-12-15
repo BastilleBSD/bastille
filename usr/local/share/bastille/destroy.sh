@@ -374,6 +374,10 @@ bastille_root_check
 
 ## check what should we clean
 case "${TARGET}" in
+    *ghcr.io*|*docker.io*)
+        NAME_VERIFY="$(echo "${TARGET}" | sed 's%^https\{0,1\}://%%g')"
+        destroy_image
+        ;;
     *-CURRENT|*-CURRENT-I386|*-CURRENT-i386|*-current)
         ## check for FreeBSD releases name
         NAME_VERIFY=$(echo "${TARGET}" | grep -iwE '^([1-9]{2,2})\.[0-9](-CURRENT|-CURRENT-i386)$' | tr '[:lower:]' '[:upper:]' | sed 's/I/i/g')
@@ -423,10 +427,6 @@ case "${TARGET}" in
         ## check for Linux releases
         NAME_VERIFY=$(echo "${TARGET}" | grep -iwE '(Debian10)$|(Debian11)$|(Debian12)$' | sed 's/DEBIAN/Debian/g')
         destroy_release
-        ;;
-    *ghcr.io*|*docker.io*)
-        NAME_VERIFY="$(echo "${TARGET}" | sed 's%^https\{0,1\}://%%g')"
-        destroy_image
         ;;
     *)
         if [ -d "${bastille_releasesdir}/${TARGET}" ]; then

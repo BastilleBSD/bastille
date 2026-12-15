@@ -1252,6 +1252,11 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
     if [ "${VALIDATE_RELEASE}" -eq 1 ]; then
         # Verify release
         case "${RELEASE}" in
+            *ghcr.io*|*docker.io*)
+                PLATFORM_OS="OCI"
+                NAME_VERIFY="$(echo "${RELEASE}" | sed 's%^https\{0,1\}://%%g')"
+                validate_release
+                ;;
             [2-4].[0-9]*)
                 ### MidnightBSD ##
                 PLATFORM_OS="MidnightBSD"
@@ -1326,11 +1331,6 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
             debian_trixie|trixie|debian-trixie|debian23|Debian13)
                 PLATFORM_OS="Debian"
                 NAME_VERIFY=Debian13
-                validate_release
-                ;;
-            *ghcr.io*|*docker.io*)
-                PLATFORM_OS="OCI"
-                NAME_VERIFY="$(echo "${RELEASE}" | sed 's%^https\{0,1\}://%%g')"
                 validate_release
                 ;;
             *)

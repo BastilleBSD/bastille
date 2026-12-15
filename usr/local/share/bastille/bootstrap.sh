@@ -849,6 +849,13 @@ fi
 
 ## Filter sane release names
 case "${RELEASE}" in
+    *ghcr.io*|*docker.io*)
+        if [ -n "${OPT_OCI_OS}" ]; then
+            OCI_OS="${OPT_OCI_OS}"
+        fi
+        PLATFORM_OS="OCI"
+        NAME_VERIFY="$(echo "${RELEASE}" | sed 's%^https\{0,1\}://%%g')"
+        ;;
     [2-4].[0-9]*)
         ### MidnightBSD ###
         PLATFORM_OS="MidnightBSD"
@@ -962,13 +969,6 @@ case "${RELEASE}" in
         ARCH_BOOTSTRAP=${HW_MACHINE_ARCH_LINUX}
         DEBOOTSTRAP_OPTIONS="--exclude usr-is-merged"
         NOCACHEDIR=1
-        ;;
-    *ghcr.io*|*docker.io*)
-        if [ -n "${OPT_OCI_OS}" ]; then
-            OCI_OS="${OPT_OCI_OS}"
-        fi
-        PLATFORM_OS="OCI"
-        NAME_VERIFY="$(echo "${RELEASE}" | sed 's%^https\{0,1\}://%%g')"
         ;;
     *)
         usage
