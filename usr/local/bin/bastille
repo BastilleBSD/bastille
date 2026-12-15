@@ -31,7 +31,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 PATH=${PATH}:/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
-export BASTILLE_VERSION=1.5.0
+export BASTILLE_VERSION=1.5.1
 
 # Validate Bastille permission
 bastille_perms_check() {
