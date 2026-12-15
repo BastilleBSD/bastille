@@ -1330,7 +1330,7 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
                 ;;
             *ghcr.io*|*docker.io*)
                 PLATFORM_OS="OCI"
-                NAME_VERIFY="${RELEASE}"
+                NAME_VERIFY="$(echo "${RELEASE}" | sed 's%^https\{0,1\}://%%g')"
                 validate_release
                 ;;
             *)

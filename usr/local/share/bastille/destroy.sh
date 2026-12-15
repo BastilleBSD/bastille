@@ -425,7 +425,7 @@ case "${TARGET}" in
         destroy_release
         ;;
     *ghcr.io*|*docker.io*)
-        NAME_VERIFY="${TARGET}"
+        NAME_VERIFY="$(echo "${TARGET}" | sed 's%^https\{0,1\}://%%g')"
         destroy_image
         ;;
     *)

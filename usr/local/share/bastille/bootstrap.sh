@@ -308,6 +308,8 @@ validate_image() {
 
     info 1 "\nBootstrapping ${PLATFORM_OS} image: ${IMAGE}"
 
+    IMAGE="${NAME_VERIFY}"
+
     # Validate image tag (default to latest)
     if ! echo "${IMAGE}" | grep -q ":"; then
         IMAGE="${IMAGE}:latest"
@@ -966,7 +968,7 @@ case "${RELEASE}" in
             OCI_OS="${OPT_OCI_OS}"
         fi
         PLATFORM_OS="OCI"
-        IMAGE="${RELEASE}"
+        NAME_VERIFY="$(echo "${RELEASE}" | sed 's%^https\{0,1\}://%%g')"
         ;;
     *)
         usage

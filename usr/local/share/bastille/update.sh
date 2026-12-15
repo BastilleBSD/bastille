@@ -600,7 +600,7 @@ case "${TARGET}" in
         ;;
     *ghcr.io*|*docker.io*)
         PLATFORM_OS="OCI"
-        NAME_VERIFY="${TARGET}"
+        NAME_VERIFY="$(echo "${TARGET}" | sed 's%^https\{0,1\}://%%g')"
         UPDATE_TARGET="IMAGE"
         ;;
     */*)
