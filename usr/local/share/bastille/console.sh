@@ -93,7 +93,7 @@ for jail in ${JAILS}; do
 
     if [ -f "${bastille_jailsdir}/${jail}/env" ]; then
         workingdir="$(grep -o 'jexec.* -d "/[^"]*"' "${bastille_jailsdir}/${jail}/jail.conf" | grep -o '"/[^"]*"' | sed 's/"//g' | head -n 1)"
-        ${SETFIB} env -i sh -c "set -a; . \"${bastille_jailsdir}/${jail}/env\"; jexec -u root -d \"${workingdir}\" \"${jail}\""
+        ${SETFIB} env -i sh -c "set -a; . \"${bastille_jailsdir}/${jail}/env\"; jexec -d \"${workingdir}\" \"${jail}\""
     else
         if [ -n "${USER}" ]; then
             if ${SETFIB} jexec -l "${jail}" id "${USER}" >/dev/null 2>&1; then
