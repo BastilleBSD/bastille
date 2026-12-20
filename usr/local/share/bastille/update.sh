@@ -247,7 +247,7 @@ jail_update_pkgbase() {
     if [ "${JAIL_PLATFORM_OS}" = "FreeBSD" ]; then
 
         local jailpath="${bastille_jailsdir}/${TARGET}/root"
-        local abi="FreeBSD:${MAJOR_VERSION}:${HW_MACHINE_ARCH}"
+        local abi_file="${jailpath}/usr/bin/uname"
         local repo_dir="${bastille_sharedir}/pkgbase"
         if [ "${FREEBSD_BRANCH}" = "release" ]; then
             local repo_name="FreeBSD-base-release-${MINOR_VERSION}"
@@ -263,7 +263,7 @@ jail_update_pkgbase() {
                  -o IGNORE_OSVERSION="yes" \
                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
                  -o VERSION_MINOR="${MINOR_VERSION}" \
-                 -o ABI="${abi}" \
+                 -o ABI_FILE="${abi_file}" \
                  -o ASSUME_ALWAYS_YES="yes" \
                  -o FINGERPRINTS="${fingerprints}" \
                  update -r "${repo_name}"; then
@@ -277,7 +277,7 @@ jail_update_pkgbase() {
                  -o IGNORE_OSVERSION="yes" \
                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
                  -o VERSION_MINOR="${MINOR_VERSION}" \
-                 -o ABI="${abi}" \
+                 -o ABI_FILE="${abi_file}" \
                  -o ASSUME_ALWAYS_YES="yes" \
                  -o FINGERPRINTS="${fingerprints}" \
                  upgrade -r "${repo_name}"; then
@@ -395,7 +395,8 @@ release_update_pkgbase() {
     if [ "${RELEASE_PLATFORM_OS}" = "FreeBSD" ]; then
 	
         local release_dir="${bastille_releasesdir}/${TARGET}"
-        local abi="FreeBSD:${MAJOR_VERSION}:${HW_MACHINE_ARCH}"
+        # Thin jails may be stopped, so read their ABI and OSVERSION from the shared release.
+        local abi_file="${release_dir}/usr/bin/uname"
         local repo_dir="${bastille_sharedir}/pkgbase"
         if [ "${FREEBSD_BRANCH}" = "release" ]; then
             local repo_name="FreeBSD-base-release-${MINOR_VERSION}"
@@ -411,7 +412,7 @@ release_update_pkgbase() {
                   -o IGNORE_OSVERSION="yes" \
                   -o VERSION_MAJOR="${MAJOR_VERSION}" \
                   -o VERSION_MINOR="${MINOR_VERSION}" \
-                  -o ABI="${abi}" \
+                  -o ABI_FILE="${abi_file}" \
                   -o ASSUME_ALWAYS_YES="yes" \
                   -o FINGERPRINTS="${fingerprints}" \
                   update -r "${repo_name}"; then
@@ -425,7 +426,7 @@ release_update_pkgbase() {
                   -o IGNORE_OSVERSION="yes" \
                   -o VERSION_MAJOR="${MAJOR_VERSION}" \
                   -o VERSION_MINOR="${MINOR_VERSION}" \
-                  -o ABI="${abi}" \
+                  -o ABI_FILE="${abi_file}" \
                   -o ASSUME_ALWAYS_YES="yes" \
                   -o FINGERPRINTS="${fingerprints}" \
                   upgrade -r "${repo_name}"; then
@@ -443,7 +444,6 @@ release_update_pkgbase() {
 			    info 2 "Updating FreeBSD base packages database..."
                 # Update pkg database for thin jails
                 local jailpath="${bastille_jailsdir}/${jail}/root"
-                local abi="FreeBSD:${MAJOR_VERSION}:${HW_MACHINE_ARCH}"
                 local repo_dir="${bastille_sharedir}/pkgbase"
                 if [ "${FREEBSD_BRANCH}" = "release" ]; then
                     local repo_name="FreeBSD-base-release-${MINOR_VERSION}"
@@ -462,7 +462,7 @@ release_update_pkgbase() {
 					 -o IGNORE_OSVERSION="yes" \
 					 -o VERSION_MAJOR="${MAJOR_VERSION}" \
 					 -o VERSION_MINOR="${MINOR_VERSION}" \
-					 -o ABI="${abi}" \
+					 -o ABI_FILE="${abi_file}" \
 					 -o ASSUME_ALWAYS_YES="yes" \
 					 -o FINGERPRINTS="${fingerprints}" \
 			        unregister -f -g 'FreeBSD-*' >/dev/null 2>&1
@@ -476,7 +476,7 @@ release_update_pkgbase() {
                                  -o IGNORE_OSVERSION="yes" \
                                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
                                  -o VERSION_MINOR="${MINOR_VERSION}" \
-                                 -o ABI="${abi}" \
+                                 -o ABI_FILE="${abi_file}" \
                                  -o ASSUME_ALWAYS_YES="yes" \
                                  -o FINGERPRINTS="${fingerprints}" \
                                 register -M "${metadata_dir}/${pkg}" >/dev/null 2>&1
@@ -587,9 +587,6 @@ image_update() {
         info 1 "\nImage updated: ${IMAGE}"
     fi
 }
-
-# Set needed variables for pkgbase
-HW_MACHINE_ARCH="$(sysctl hw.machine_arch | awk '{ print $2 }')"
 
 # Check what we need to update
 # JAIL or RELEASE

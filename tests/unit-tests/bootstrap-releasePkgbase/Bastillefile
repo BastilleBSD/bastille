@@ -3,4 +3,6 @@
 ARG RELEASE
 
 INCLUDE core/bootstrap-release --arg OPTIONS="-p" --arg RELEASE=${RELEASE}
+CP update.sh /root/bastille-tests/update-pkgbase.sh
+CMD sh /root/bastille-tests/update-pkgbase.sh ${RELEASE}
 INCLUDE core/destroy-release --arg OPTIONS="-fy" --arg RELEASE=${RELEASE}
