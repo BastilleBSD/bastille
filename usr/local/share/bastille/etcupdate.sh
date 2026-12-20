@@ -49,6 +49,13 @@ bootstrap_etc_release_pkgbase() {
     local release="${1}"
     local release_dir="${bastille_releasesdir}/${release}"
     local abi="FreeBSD:${MAJOR_VERSION}:${HW_MACHINE_ARCH}"
+    if [ "$(echo -n "${MINOR_VERSION}" | wc -m)" -eq 1 ]; then
+        local osversion="${MAJOR_VERSION}0${MINOR_VERSION}000"
+    elif [ "$(echo -n "${MINOR_VERSION}" | wc -m)" -eq 2 ]; then
+        local osversion="${MAJOR_VERSION}${MINOR_VERSION}000"
+    else
+        local osversion="${MAJOR_VERSION}00000"
+    fi
     local fingerprints="${release_dir}/usr/share/keys/pkg"
     if [ "${FREEBSD_BRANCH}" = "release" ]; then
         local repo_name="FreeBSD-base-release-${MINOR_VERSION}"
@@ -61,7 +68,9 @@ bootstrap_etc_release_pkgbase() {
         # Update repo (pkgbase)
         if ! pkg --rootdir "${release_dir}" \
                  --repo-conf-dir "${repo_dir}" \
-                  -o IGNORE_OSVERSION="yes" \
+                  -o OSVERSION="${osversion}" \
+                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
+                  -o VERSION_MINOR="${MINOR_VERSION}" \
                   -o ABI="${abi}" \
                   -o ASSUME_ALWAYS_YES="yes" \
                   -o FINGERPRINTS="${fingerprints}" \
@@ -71,7 +80,9 @@ bootstrap_etc_release_pkgbase() {
         # Install FreeBSD-set-src
         if ! pkg --rootdir "${release_dir}" \
                  --repo-conf-dir "${repo_dir}" \
-                  -o IGNORE_OSVERSION="yes" \
+                  -o OSVERSION="${osversion}" \
+                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
+                  -o VERSION_MINOR="${MINOR_VERSION}" \
                   -o ABI="${abi}" \
                   -o ASSUME_ALWAYS_YES="yes" \
                   -o FINGERPRINTS="${fingerprints}" \
