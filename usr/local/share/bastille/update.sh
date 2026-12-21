@@ -248,6 +248,7 @@ jail_update_pkgbase() {
 
         local jailpath="${bastille_jailsdir}/${TARGET}/root"
         local abi="FreeBSD:${MAJOR_VERSION}:${HW_MACHINE_ARCH}"
+        local osversion="$( ${jailpath}/usr/bin/uname -U )"
         local repo_dir="${bastille_sharedir}/pkgbase"
         if [ "${FREEBSD_BRANCH}" = "release" ]; then
             local repo_name="FreeBSD-base-release-${MINOR_VERSION}"
@@ -260,7 +261,7 @@ jail_update_pkgbase() {
         # Update repo (pkgbase)
         if ! pkg --rootdir "${jailpath}" \
                  --repo-conf-dir "${repo_dir}" \
-                 -o IGNORE_OSVERSION="yes" \
+                 -o OSVERSION="${osversion}" \
                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
                  -o VERSION_MINOR="${MINOR_VERSION}" \
                  -o ABI="${abi}" \
@@ -274,7 +275,7 @@ jail_update_pkgbase() {
         # Update jail
         if ! pkg --rootdir "${jailpath}" \
                  --repo-conf-dir "${repo_dir}" \
-                 -o IGNORE_OSVERSION="yes" \
+                 -o OSVERSION="${osversion}" \
                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
                  -o VERSION_MINOR="${MINOR_VERSION}" \
                  -o ABI="${abi}" \
@@ -396,6 +397,7 @@ release_update_pkgbase() {
 	
         local release_dir="${bastille_releasesdir}/${TARGET}"
         local abi="FreeBSD:${MAJOR_VERSION}:${HW_MACHINE_ARCH}"
+        local osversion="$( ${release_dir}/usr/bin/uname -U )"
         local repo_dir="${bastille_sharedir}/pkgbase"
         if [ "${FREEBSD_BRANCH}" = "release" ]; then
             local repo_name="FreeBSD-base-release-${MINOR_VERSION}"
@@ -408,7 +410,7 @@ release_update_pkgbase() {
         # Update repo (pkgbase)
         if ! pkg --rootdir "${release_dir}" \
                  --repo-conf-dir "${repo_dir}" \
-                  -o IGNORE_OSVERSION="yes" \
+                  -o OSVERSION="${osversion}" \
                   -o VERSION_MAJOR="${MAJOR_VERSION}" \
                   -o VERSION_MINOR="${MINOR_VERSION}" \
                   -o ABI="${abi}" \
@@ -422,7 +424,7 @@ release_update_pkgbase() {
         # Update release (pkgbase)
         if ! pkg --rootdir "${release_dir}" \
                  --repo-conf-dir "${repo_dir}" \
-                  -o IGNORE_OSVERSION="yes" \
+                  -o OSVERSION="${osversion}" \
                   -o VERSION_MAJOR="${MAJOR_VERSION}" \
                   -o VERSION_MINOR="${MINOR_VERSION}" \
                   -o ABI="${abi}" \
@@ -459,7 +461,7 @@ release_update_pkgbase() {
 				# Unregister base packages
 				pkg --rootdir "${jailpath}" \
 					--repo-conf-dir "${repo_dir}" \
-					 -o IGNORE_OSVERSION="yes" \
+					 -o OSVERSION="${osversion}" \
 					 -o VERSION_MAJOR="${MAJOR_VERSION}" \
 					 -o VERSION_MINOR="${MINOR_VERSION}" \
 					 -o ABI="${abi}" \
@@ -473,7 +475,7 @@ release_update_pkgbase() {
                         if [ -s "${metadata_dir}/${pkg}" ]; then
                             pkg --rootdir "${jailpath}" \
                                 --repo-conf-dir "${repo_dir}" \
-                                 -o IGNORE_OSVERSION="yes" \
+                                 -o OSVERSION="${osversion}" \
                                  -o VERSION_MAJOR="${MAJOR_VERSION}" \
                                  -o VERSION_MINOR="${MINOR_VERSION}" \
                                  -o ABI="${abi}" \

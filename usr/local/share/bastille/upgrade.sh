@@ -261,6 +261,7 @@ jail_upgrade() {
             local jailpath="${bastille_jailsdir}/${TARGET}/root"
             local release_dir="${bastille_releasesdir}/${NEW_RELEASE}"
             local abi="FreeBSD:${NEW_MAJOR_VERSION}:${HW_MACHINE_ARCH}"
+            local osversion="$( ${release_dir}/usr/bin/uname -U )"
             local repo_dir="${bastille_sharedir}/pkgbase"
             if [ "${FREEBSD_BRANCH}" = "release" ]; then
                 local repo_name="FreeBSD-base-release-${NEW_MINOR_VERSION}"
@@ -276,7 +277,7 @@ jail_upgrade() {
 			# Unregister base packages
 			pkg --rootdir "${jailpath}" \
 				--repo-conf-dir "${repo_dir}" \
-				 -o IGNORE_OSVERSION="yes" \
+				 -o OSVERSION="${osversion}" \
 				 -o VERSION_MAJOR="${NEW_MAJOR_VERSION}" \
 				 -o VERSION_MINOR="${NEW_MINOR_VERSION}" \
 				 -o ABI="${abi}" \
@@ -290,7 +291,7 @@ jail_upgrade() {
                     if [ -s "${metadata_dir}/${pkg}" ]; then
                         pkg --rootdir "${jailpath}" \
                             --repo-conf-dir "${repo_dir}" \
-                             -o IGNORE_OSVERSION="yes" \
+                             -o OSVERSION="${osversion}" \
                              -o VERSION_MAJOR="${NEW_MAJOR_VERSION}" \
                              -o VERSION_MINOR="${NEW_MINOR_VERSION}" \
                              -o ABI="${abi}" \
@@ -387,6 +388,13 @@ jail_upgrade_pkgbase() {
 
         local jailpath="${bastille_jailsdir}/${TARGET}/root"
         local abi="FreeBSD:${NEW_MAJOR_VERSION}:${HW_MACHINE_ARCH}"
+        if [ "$(echo -n "${NEW_MINOR_VERSION}" | wc -m)" -eq 1 ]; then
+            local osversion="${NEW_MAJOR_VERSION}0${NEW_MINOR_VERSION}000"
+        elif [ "$(echo -n "${NEW_MINOR_VERSION}" | wc -m)" -eq 2 ]; then
+            local osversion="${NEW_MAJOR_VERSION}${NEW_MINOR_VERSION}000"
+        else
+            local osversion="${NEW_MAJOR_VERSION}00000"
+        fi
         local repo_dir="${bastille_sharedir}/pkgbase"
         if [ "${FREEBSD_BRANCH}" = "release" ]; then
             local repo_name="FreeBSD-base-release-${NEW_MINOR_VERSION}"
@@ -416,7 +424,7 @@ jail_upgrade_pkgbase() {
         # Update repo (pkgbase)
         if ! pkg --rootdir "${jailpath}" \
                  --repo-conf-dir "${repo_dir}" \
-                 -o IGNORE_OSVERSION="yes" \
+                 -o OSVERSION="${osversion}" \
                  -o VERSION_MAJOR="${NEW_MAJOR_VERSION}" \
                  -o VERSION_MINOR="${NEW_MINOR_VERSION}" \
                  -o ABI="${abi}" \
@@ -430,7 +438,7 @@ jail_upgrade_pkgbase() {
         # Update jail
         if ! pkg --rootdir "${jailpath}" \
                  --repo-conf-dir "${repo_dir}" \
-                 -o IGNORE_OSVERSION="yes" \
+                 -o OSVERSION="${osversion}" \
                  -o VERSION_MAJOR="${NEW_MAJOR_VERSION}" \
                  -o VERSION_MINOR="${NEW_MINOR_VERSION}" \
                  -o ABI="${abi}" \
