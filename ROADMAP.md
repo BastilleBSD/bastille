@@ -83,7 +83,7 @@ replicate as much of the FreeBSD ports tree as possible!
 
 In addition, it would be nice to create a consolidated repository of curated
 templates similar in design to the FreeBSD ports tree. This would contain all
-templates in a single repository and mimick ports behavior where appropriate.
+templates in a single repository and mimic ports behavior where appropriate.
 
 Container Monitoring (Sept-Oct) ~ 0.9.x-beta
 --------------------------------------------
