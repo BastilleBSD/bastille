@@ -1,4 +1,4 @@
-docutils < 0.18
-sphinx
-sphinx_rtd_theme
+docutils>=0.23.1
+Sphinx>=9.2.0
+sphinx_rtd_theme>=3.1.0
 sphinx-rtd-dark-mode
