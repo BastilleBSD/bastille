@@ -13,7 +13,7 @@ configure it for you. If you have multiple pools, you will be asked which one yo
 want to use for Bastille. If not, the default of UFS will be chosen.
 See :doc:`/chapters/zfs/zfs-support`.
 
-Bastill will also configure the ``pf`` firewall for you by copying a
+Bastille will also configure the ``pf`` firewall for you by copying a
 default ``pf.conf`` file to ``/etc/pf.conf`` for you, but only if it doesn't
 exist yet. Once you have reviewed it, start ``pf`` with ``service pf start``.
 
