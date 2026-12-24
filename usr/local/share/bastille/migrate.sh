@@ -111,7 +111,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-# Validate options
+# Validate options.
 if [ "${LIVE}" -eq 1 ]; then
     if ! checkyesno bastille_zfs_enable; then
         error_exit "[ERROR]: [-l|--live] can only be used with ZFS systems."
@@ -120,8 +120,8 @@ if [ "${LIVE}" -eq 1 ]; then
     fi
 fi
 
-# Verify parameter count
-if [ $# -ne 2 ]; then
+# Verify parameter count.
+if [ "$#" -ne 2 ]; then
     usage
 fi
 
@@ -210,8 +210,8 @@ migrate_jail() {
     local host="${3}"
     local port="${4}"
 
-    local_bastille_migratedir="$(mktemp -d /tmp/bastille-migrate-${jail})"
-    remote_bastille_migratedir="$(${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} mktemp -d /tmp/bastille-migrate-${jail})"
+    local_bastille_migratedir="$(mktemp -d /tmp/bastille-migrate.XXXXXXXXXX)"
+    remote_bastille_migratedir="$(${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} mktemp -d /tmp/bastille-migrate.XXXXXXXXXX)"
     remote_jail_list="$(${sshpass_cmd} ssh -p ${port} ${opt_ssh_key} ${user}@${host} ${OPT_SU} bastille list jails)"
 
     if [ -z "${local_bastille_migratedir}" ] || [ -z "${remote_bastille_migratedir}" ]; then
