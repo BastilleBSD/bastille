@@ -756,6 +756,8 @@ jail_import() {
             # This is required on foreign imports only
             update_jailconf
             update_fstab_import
+            # Ensure logs directory
+            mkdir -p "${bastille_logsdir}/${TARGET_TRIM}"
             if [ -z "${USER_IMPORT}" ]; then
                 info 1 "\nJail: '${TARGET_TRIM}' imported successfully."
             fi
