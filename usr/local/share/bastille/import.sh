@@ -170,7 +170,7 @@ update_jailconf() {
     if [ -f "${JAIL_CONFIG}" ]; then
         if ! grep -qw "path = ${bastille_jailsdir}/${TARGET_TRIM}/root;" "${JAIL_CONFIG}"; then
             info 1 "\nUpdating jail.conf..."
-            sed -i '' "s|exec.consolelog.*=.*;|exec.consolelog = ${bastille_logsdir}/${TARGET_TRIM}_console.log;|" "${JAIL_CONFIG}"
+            sed -i '' "s|exec.consolelog.*=.*;|exec.consolelog = ${bastille_logsdir}/${TARGET_TRIM}/console.log;|" "${JAIL_CONFIG}"
             sed -i '' "s|path.*=.*;|path = ${bastille_jailsdir}/${TARGET_TRIM}/root;|" "${JAIL_CONFIG}"
             sed -i '' "s|mount.fstab.*=.*;|mount.fstab = ${bastille_jailsdir}/${TARGET_TRIM}/fstab;|" "${JAIL_CONFIG}"
         fi
@@ -364,7 +364,7 @@ generate_config() {
 
         # Let the user configure network manually
         if [ -z "${IP4_DEFINITION}" ] && [ -z "${IP6_DEFINITION}" ]; then
-	    IP4_DEFINITION="ip4.addr = lo1|-;"
+            IP4_DEFINITION="ip4.addr = lo1|-;"
             IP6_DEFINITION=""
             IP6_MODE="disable"
             warn 1 "[WARNING]: See 'bastille edit ${TARGET_TRIM} jail.conf' for manual network configuration."
@@ -402,7 +402,7 @@ ${TARGET_TRIM} {
   devfs_ruleset = ${DEVFS_RULESET};
   enforce_statfs = 2;
   exec.clean;
-  exec.consolelog = ${bastille_logsdir}/${TARGET_TRIM}_console.log;
+  exec.consolelog = ${bastille_logsdir}/${TARGET_TRIM}/console.log;
   exec.start = '/bin/sh /etc/rc';
   exec.stop = '/bin/sh /etc/rc.shutdown';
   host.hostname = ${TARGET_TRIM};
