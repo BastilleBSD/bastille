@@ -308,21 +308,20 @@ else
         if ! [ -f "${migrate_user_home}/.ssh/${OPT_KEYFILE}" ]; then
             error_exit "[ERROR]: Keyfile not found: ${migrate_user_home}/.ssh/${OPT_KEYFILE}"
         else
-            migrate_user_ssh_key="${migrate_user_home}/.ssh/${OPT_KEYFILE}"
+            opt_ssh_key="-i ${migrate_user_home}/.ssh/${OPT_KEYFILE}"
         fi
     else
-        migrate_user_ssh_key="$(find ${migrate_user_home}/.ssh -maxdepth 1 -type f ! -name '*.pub' | grep -Eos 'id_.*' 2>/dev/null)"
-    fi
-
-    opt_ssh_key="-i ${migrate_user_ssh_key}"
-
-    # Exit if no keys found
-    if [ -z "${migrate_user_ssh_key}" ]; then
-        error_exit "[ERROR]: Could not find keys for user: ${USER}"
-    # Exit if multiple keys
-    elif [ "$(echo "${migrate_user_ssh_key}" | wc -l)" -ne 1 ]; then
-        error_notify "[ERROR]: Multiple ssh keys found:\n${migrate_user_ssh_key}"
-        error_exit "Please use -k|--keyfile to specify one."
+        ssh_key="$(find ${migrate_user_home}/.ssh -maxdepth 1 -type f ! -name '*.pub' | grep -Eos 'id_.*' 2>/dev/null)"
+        # Exit if no keys found
+        if [ -z "${ssh_key}" ]; then
+            error_exit "[ERROR]: Could not find keys for user: ${USER}"
+        # Exit if multiple keys
+        elif [ "$(echo "${ssh_key}" | wc -l)" -ne 1 ]; then
+            error_notify "[ERROR]: Multiple ssh keys found:\n${ssh_key}"
+            error_exit "Please use -k|--keyfile to specify one."
+        else
+            opt_ssh_key="-i ${migrate_user_home}/.ssh/${ssh_key}"
+        fi
     fi
 fi
 
