@@ -216,8 +216,7 @@ migrate_jail() {
 
     if [ -z "${local_bastille_migratedir}" ] || [ -z "${remote_bastille_migratedir}" ]; then
         migrate_cleanup "${jail}" "${user}" "${host}" "${port}"
-        error_notify "[ERROR]: Could not create /tmp/bastille-migrate."
-        error_continue "Ensure it doesn't exist locally or remotely."
+        error_exit "[ERROR]: Could not create tmp directory."
     fi
 
     # Verify jail does not exist remotely
@@ -227,8 +226,6 @@ migrate_jail() {
     fi
 
     migrate_create_export "${jail}" "${user}" "${host}" "${port}"
-
-    info 1 "\nAttempting to migrate jail to remote system..."
 
     # OPT_EXPORT needs to match the file finding here
     file="$(find "${local_bastille_migratedir}" -maxdepth 1 -type f | grep -Eo "${jail}_.*\.txz$" | head -n1)"
@@ -345,7 +342,7 @@ for jail in ${JAILS}; do
         fi
     fi
 
-    info 1 "\nMigrating '${jail}' to '${HOST}'..."
+    info 1 "\nMigrating '${jail}' to '${HOST}'"
 
     migrate_jail "${jail}" "${USER}" "${HOST}" "${PORT}"
 
