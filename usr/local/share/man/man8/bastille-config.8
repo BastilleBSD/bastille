@@ -17,10 +17,7 @@
 .Nm bastille config
 .Ar TARGET
 .Cm remove
-.Ar PROPERTY
-.Nm bastille config
-.Ar TARGET
-.Cm show
+.Ar PROPERTY Op VALUE
 .Sh DESCRIPTION
 The
 .Nm bastille config
@@ -68,17 +65,12 @@ set' will be shown. If the property has no value, but
 is present, 'enabled' will be returned. Otherwise you will be
 shown the value.
 .El
-.It Sy bastille config Ar TARGET Sy remove Ar PROPERTY
+.It Sy bastille config Ar TARGET Sy remove Ar PROPERTY Op VALUE
 .Bl -tag -width Ds
 .It Sy remove
 Remove the specified
 .Ar PROPERTY
 from the jail configuration.
-.El
-.It Sy bastille config Ar TARGET Sy show
-.Bl -tag -width Ds
-.It Sy show
-Show the jails entire configuration.
 .El
 .Sh EXAMPLES
 .Bl -tag -width Ds
