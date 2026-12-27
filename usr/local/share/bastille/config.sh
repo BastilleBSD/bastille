@@ -32,23 +32,21 @@
 
 . /usr/local/share/bastille/common.sh
 
-
 usage() {
     error_notify "Usage: bastille config [option(s)] TARGET set|add PROPERTY [VALUE]"
     error_notify "                                          get PROPERTY[,PROPERTY]"
-    error_notify "                                          remove PROPERTY"
-    error_notify "                                          show"
+    error_notify "                                          remove PROPERTY [VALUE]"
     exit 1
 }
 
-# Handle options
+# Handle options.
 while [ "$#" -gt 0 ]; do
     case "${1}" in
         -h|--help|help)
             usage
             ;;
         -*)
-            error_exit "[ERROR]: Unknown Option: \"${1}\""
+            error_exit "[ERROR]: Unknown Option: ${1}"
             ;;
         *)
             break
@@ -56,159 +54,93 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-# Verify parameter count
-if [ $# -lt 3 ] || [ $# -gt 4 ]; then
+# Verify parameter count.
+if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then
     usage
 fi
 
 TARGET="${1}"
 ACTION="${2}"
-BASTILLE_PROPERTY=0
 shift 2
+PROPERTY="$(echo "${1}" | sed 's/,/ /'g)"
+shift
+VALUE="$@"
 
 bastille_root_check
 set_target "${TARGET}"
 
 case "${ACTION}" in
     get)
-        if [ "$#" -ne 1 ]; then
-            error_exit "[ERROR]: Too many parameters for [get|remove] operation."
+        if [ "$#" -ne 0 ]; then
+            error_exit "[ERROR]: Too many parameters for action: ${ACTION}"
         fi
         ;;
     remove)
-        # 'depend' removal takes a TARGET value; all other properties take
-        # only the property name
-        case "${1}" in
+        case "${PROPERTY}" in
             depend|depends)
-                if [ "$#" -gt 2 ]; then
-                    error_exit "[ERROR]: Too many parameters for [get|remove] operation."
+                if [ "$#" -gt 1 ]; then
+                    error_exit "[ERROR]: Too many parameters for action: ${ACTION}"
                 fi
                 ;;
             *)
-                if [ "$#" -ne 1 ]; then
-                    error_exit "[ERROR]: Too many parameters for [get|remove] operation."
+                if [ "$#" -ne 0 ]; then
+                    error_exit "[ERROR]: Too many parameters for action: ${ACTION}"
                 fi
                 ;;
         esac
         ;;
-    add|set|show)
+    add|set)
+        # See if property includes an equal (=) sign.
+		if [ "$(echo "${PROPERTY}" | wc -w)" -ne 1 ]; then
+		    error_exit "[ERROR]: Action only supports a single property: ${ACTION}"
+        elif echo "${PROPERTY}" | grep -q '='; then
+            VALUE="$(echo ${PROPERTY} | awk -F"=" '{print $2}')"
+            PROPERTY="$(echo ${PROPERTY} | awk -F"=" '{print $1}')"
+        fi
+	    ACTION="set"
         ;;
     *)
-        error_exit "[ERROR]: Only (add|set), get and remove are supported."
+        error_exit "[ERROR]: Unsupported action: ${ACTION}"
         ;;
 esac
 
-if [ "${ACTION}" = "add" ]; then
-    ACTION="set"
-fi
-
-PROPERTY="${1}"
-shift
-VALUE="$@"
-
-# See if property includes an equal (=) sign
-if echo "${PROPERTY}" | grep -q '='; then
-    raw_property="${PROPERTY}"
-    PROPERTY="$(echo ${raw_property} | awk -F"=" '{print $1}')"
-    VALUE="$(echo ${raw_property} | awk -F"=" '{print $2}')"
-fi
-
-# This is a list of all supported jail.conf property names
 validate_property() {
     local property="${1}"
-    if ! grep -Fxq "${property}" "${bastille_sharedir}/lib/properties"; then
-        error_exit "[ERROR]: Unsupported property: ${property}"
-    fi
-}
-
-# boot/depend/priority live in settings.conf (sysrc), not jail.conf.
-is_bastille_property() {
-    case "${1}" in
-        all|boot|depend|depends|prio|priority)
-            return 0
-            ;;
-        *)
-            return 1
-            ;;
+    case "${property}" in
+        all)
+	        ;;
+	    boot)
+		    BASTILLE_PROPERTY=1
+		    ;;
+	    depend|depends)
+		    BASTILLE_PROPERTY=1
+	        property=depend
+		    ;;
+	    prio|priority)
+		    BASTILLE_PROPERTY=1
+	        property=priority
+		    ;;
+	    image)
+		    BASTILLE_PROPERTY=1
+		    ;;
+	    image_version)
+		    BASTILLE_PROPERTY=1
+		    ;;
+	    *)
+            if ! grep -Fxq "${property}" "${bastille_sharedir}/lib/properties"; then
+                error_exit "[ERROR]: Unsupported property: ${property}"
+            fi
+		    ;;
     esac
-}
-
-# Canonical names so `get prio` and `get priority` hit the same sysrc key.
-normalize_property() {
-    case "${1}" in
-        prio)
-            printf '%s\n' "priority"
-            ;;
-        depends)
-            printf '%s\n' "depend"
-            ;;
-        *)
-            printf '%s\n' "${1}"
-            ;;
-    esac
+	printf "%s\n" "${property}"
 }
 
 # we need jail(8) to parse the config file so it can expand variables etc
 print_jail_conf() {
-    # we need to pass a literal \n to jail to get each parameter on its own
-    # line
+    # we need to pass a literal \n to jail to get each parameter on its own line
     jail -f "${1}" -e '
 '
 }
-
-# Comma lists are get-only (like `zfs get atime,compression`). set/remove
-# still take one property so we never partially apply a mutation.
-PROPERTIES=""
-PROP_COUNT=0
-if [ "${ACTION}" = "get" ]; then
-    # `name,` never yields an empty token in the loop below (the comma is
-    # consumed and _rest becomes empty), so catch leading/trailing commas here.
-    case "${PROPERTY}" in
-		all)
-		    PROPERTY="$(printf "%s\n%s" "$(print_jail_conf "${bastille_jailsdir}/${jail}/jail.conf" | awk -F"=" '{print $1}')" "$(cat "${bastille_jailsdir}/${jail}/settings.conf" | awk -F"=" '{print $1}')" | tr '\n' ',')"
-            ;;
-        ,*|*,)
-            error_exit "[ERROR]: Empty property in list."
-            ;;
-    esac
-    rest="${PROPERTY}"
-    while [ -n "${rest}" ]; do
-        case "${rest}" in
-		    all)
-				PROPERTIES="$(printf "%s\n%s" "$(print_jail_conf "${bastille_jailsdir}/${jail}/jail.conf" | awk -F"=" '{print $1}')" "$(cat "${bastille_jailsdir}/${jail}/settings.conf" | awk -F"=" '{print $1}')")"
-				break
-                ;;
-            *,*)
-                one="${rest%%,*}"
-                rest="${rest#*,}"
-                ;;
-            *)
-                one="${rest}"
-                rest=""
-                ;;
-        esac
-        # Allow `get 'name, boot'` (quoted spaces); unquoted spaces are
-        # extra argv and already rejected by the get argc check.
-        one="$(printf '%s' "${one}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-        if [ -z "${one}" ]; then
-            error_exit "[ERROR]: Empty property in list."
-        fi
-        if ! is_bastille_property "${one}"; then
-            validate_property "${one}"
-        fi
-        one="$(normalize_property "${one}")"
-        PROPERTIES="${PROPERTIES} ${one}"
-        PROP_COUNT=$((PROP_COUNT + 1))
-    done
-    PROPERTIES="${PROPERTIES# }"
-    if [ "${PROP_COUNT}" -eq 0 ]; then
-        error_exit "[ERROR]: Empty property in list."
-    fi
-else
-    if [ "${BASTILLE_PROPERTY}" -eq 0 ]; then
-            validate_property "${PROPERTY}"
-    fi
-fi
 
 # Exit 120 is the historic "not set" signal so 1x1 get can warn (yellow)
 # without changing the printed text scripts already match.
@@ -289,17 +221,48 @@ handle_get() {
 
     JAIL_CONF_LOADED=0
     JAIL_CONF_TEXT=""
+	PROPERTIES=""
 
-    for property in ${PROPERTIES}; do
-        case "${property}" in
-			boot|depend|priority) ;;
-            *)
-			    if [ ! -f "${bastille_jailsdir}/${jail}/jail.conf" ]; then
-                    error_continue "[ERROR]: jail.conf not found for jail: ${jail}"
-                fi
-				;;
-        esac
-    done
+    for property in ${PROPERTY}; do
+	    case "${property}" in
+            all)
+    			PROPERTIES="$(printf "%s\n%s" "$(print_jail_conf "${bastille_jailsdir}/${jail}/jail.conf" | awk -F"=" '{print $1}')" "$(cat "${bastille_jailsdir}/${jail}/settings.conf" | awk -F"=" '{print $1}')")"
+                break
+                ;;
+			*)
+			    p="$(validate_property "${property}")"
+			    PROPERTIES="${PROPERTIES} ${p}"
+                ;;
+		esac
+	done
+    PROPERTIES="${PROPERTIES# }"
+
+    # Header once, before the jail loop. Floor widths at the header labels so a
+    # short name like "jid" does not under-align "PROPERTY". VALUE is the last
+    # column and unpadded so spaces in ip4.addr / depend stay in one field.
+    if [ "${ACTION}" = "get" ] && [ "${BASTILLE_JSON:-0}" -ne 1 ] && [ "${TABLE_MODE}" -gt 0 ] && [ "${HEADER_LOADED:-0}" -eq 0 ]; then
+        MAX_PROP=8
+        for property in ${PROPERTIES}; do
+            [ "${#property}" -gt "${MAX_PROP}" ] && MAX_PROP="${#property}"
+        done
+        if [ "${TABLE_MODE}" -eq 1 ]; then
+            info 3 "$(printf '%-*s %s' "${MAX_PROP}" "PROPERTY" "VALUE")"
+        else
+            MAX_JID=3
+            MAX_JAIL=4
+            for j in ${JAILS}; do
+                [ "${#j}" -gt "${MAX_JAIL}" ] && MAX_JAIL="${#j}"
+                jid="$(config_jail_jid "${j}")"
+                [ "${#jid}" -gt "${MAX_JID}" ] && MAX_JID="${#jid}"
+            done
+            info 3 "$(printf '%-*s %-*s %-*s %s' \
+                "${MAX_JID}" "JID" \
+                "${MAX_JAIL}" "JAIL" \
+                "${MAX_PROP}" "PROPERTY" \
+                "VALUE")"
+        fi
+		HEADER_LOADED=1
+    fi
 
     if [ "${BASTILLE_JSON:-0}" -eq 1 ]; then
         set -- name "${jail}"
@@ -343,45 +306,16 @@ handle_get() {
 # 2 = JID JAIL PROPERTY VALUE  (several jails; same shape as `zfs get`)
 JAIL_COUNT=0
 TABLE_MODE=0
-if [ "${ACTION}" = "get" ]; then
-    for jail in ${JAILS}; do
-        JAIL_COUNT=$((JAIL_COUNT + 1))
-    done
-    if [ "${JAIL_COUNT}" -gt 1 ]; then
-        TABLE_MODE=2
-    elif [ "${PROP_COUNT}" -gt 1 ] || [ "${PROPERTY}" = "all" ]; then
-        TABLE_MODE=1
-    fi
+for jail in ${JAILS}; do
+	JAIL_COUNT=$((JAIL_COUNT + 1))
+done
+if [ "${JAIL_COUNT}" -gt 1 ]; then
+	TABLE_MODE=2
+elif [ "$(echo "${PROPERTY}" | wc -w)" -gt 1 ] || [ "${PROPERTY}" = "all" ]; then
+	TABLE_MODE=1
 fi
 
-# Emit JSON only for the 'get' action (a query); other actions are unchanged.
 [ "${ACTION}" = "get" ] && json_open jail
-
-# Header once, before the jail loop. Floor widths at the header labels so a
-# short name like "jid" does not under-align "PROPERTY". VALUE is the last
-# column and unpadded so spaces in ip4.addr / depend stay in one field.
-if [ "${ACTION}" = "get" ] && [ "${BASTILLE_JSON:-0}" -ne 1 ] && [ "${TABLE_MODE}" -gt 0 ]; then
-    MAX_PROP=8
-    for property in ${PROPERTIES}; do
-        [ "${#property}" -gt "${MAX_PROP}" ] && MAX_PROP="${#property}"
-    done
-    if [ "${TABLE_MODE}" -eq 1 ]; then
-        info 3 "$(printf '%-*s %s' "${MAX_PROP}" "PROPERTY" "VALUE")"
-    else
-        MAX_JID=3
-        MAX_JAIL=4
-        for jail in ${JAILS}; do
-            [ "${#jail}" -gt "${MAX_JAIL}" ] && MAX_JAIL="${#jail}"
-            jid="$(config_jail_jid "${jail}")"
-            [ "${#jid}" -gt "${MAX_JID}" ] && MAX_JID="${#jid}"
-        done
-        info 3 "$(printf '%-*s %-*s %-*s %s' \
-            "${MAX_JID}" "JID" \
-            "${MAX_JAIL}" "JAIL" \
-            "${MAX_PROP}" "PROPERTY" \
-            "VALUE")"
-    fi
-fi
 
 for jail in ${JAILS}; do
 
@@ -389,6 +323,8 @@ for jail in ${JAILS}; do
         handle_get "${jail}"
         continue
     fi
+
+    PROPERTY="$(validate_property "${PROPERTY}")"
 
     # Backwards compatibility for specifying only an IP with ip[4|6].addr
     if [ "${ACTION}" = "set" ] && [ "${PROPERTY}" = "ip4.addr" ]; then
