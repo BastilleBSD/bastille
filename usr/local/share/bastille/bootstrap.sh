@@ -306,9 +306,9 @@ validate_release() {
 
 validate_image() {
 
-    info 1 "\nBootstrapping ${PLATFORM_OS} image: ${IMAGE}"
-
     IMAGE="${NAME_VERIFY}"
+
+    info 1 "\nBootstrapping ${PLATFORM_OS} image: ${IMAGE}"
 
     # Validate image tag (default to latest)
     if ! echo "${IMAGE}" | grep -q ":"; then
