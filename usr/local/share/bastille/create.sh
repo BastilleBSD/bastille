@@ -1340,11 +1340,6 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
         esac
     fi
 
-    # Validate IP address
-    if [ -n "${IP}" ]; then
-        define_ips
-    fi
-
     # Validate interface
     if [ -n "${INTERFACE}" ]; then
         validate_netif
@@ -1367,6 +1362,12 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
             fi
         fi
     fi
+
+    # Validate IP address
+    if [ -n "${IP}" ]; then
+        define_ips
+    fi
+
 else
     info 1 "\nCreating empty jail: ${NAME}"
 fi
