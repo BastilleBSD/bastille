@@ -50,25 +50,63 @@ Bastille will show a warning, but continue on with the rest of the template.
 
   ishmael ~ # bastille template azkaban sample/template --arg ARG=VALUE --arg ARG1=VALUE
 
-The ``ARG`` hook has a wide range of functionality, including passing KEY=VALUE
-pairs to any templates called with the ``INCLUDE`` hook. See the following example...
+The ``ARG`` hook has a wide range of functionality, including ``ARG`` inheritance, and
+passing KEY=VALUE pairs to any templates called with the ``INCLUDE`` hook.
+
+In this example, the first template is called ``sample/template1`` which will call a second
+template called ``sample/template2``. Notice that we are
+calling ``sample/template2`` using the ``INCLUDE`` hook without specifying any ``ARG`` values.
+If ``sample/template2`` has defined any of the ``ARG`` values present in ``sample/template1``, they
+will automatically be passed to any templates called with the ``INCLUDE`` hook.
 
 .. code-block:: shell
 
-  ARG JAIL
-  ARG IP
+  # sample/template1
 
-  INCLUDE other/template --arg JAIL=${JAIL} --arg IP=${IP}
+  ARG 1=one
+  ARG 2=two
+  
+  CMD echo ${1}
+  CMD echo ${2}
+  
+  INCLUDE sample/template2
 
-If the above template is called with ``--arg JAIL=myjail --arg IP=10.3.3.3``,
-these values will be passed along to ``other/template`` as well, with the
-matching variable. So ``${JAIL}`` will be ``myjail`` and ``${IP}`` will be
-``10.3.3.3``.
+.. code-block:: shell
+
+  # sample/template2
+  
+  CMD echo ${1}
+  CMD echo ${2}
+
+When we run the template in this case, the values will be ``1=one`` and ``2=two``. This applies
+to any templates called using the ``INCLUDE`` hook in addition to the template that is initially
+called. This allows chaining template together while only having to define ``ARG`` values in one
+of them.
+
+It is also possible to override the ``ARG`` values by passing the ``--arg`` flag together with
+the ``INCLUDE`` hook. See the following example...
+
+.. code-block:: shell
+
+  # sample/template1
+
+  ARG 1=one
+  ARG 2=two
+
+  CMD echo ${1}
+  CMD echo ${2}
+  
+  INCLUDE sample/template2 --arg 1=notone
+
+When we run the template in this case, the values will be ``1=notone`` and ``2=two`` for all templates
+in the chain.
 
 The ARG hook has three values that are built in, and will differ for every jail.
 The values are ``JAIL_NAME``, ``JAIL_IP``, and ``JAIL_IP6``. These can be used
 inside any template without setting the values at the top of the Bastillefile.
 The values are automatically retrieved from the targeted jails configuration.
+While it is possible to override the default values, it is not recommended unless
+you have a specific reason to do so.
 
 ``ARG+``          - the ``+`` makes the ``ARG`` mandatory
 

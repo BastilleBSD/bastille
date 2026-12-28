@@ -40,7 +40,7 @@ usage() {
 
     Options:
 
-    -a | --auto      Auto mode. Start/stop jail(s) if required.
+    -a | --auto     Auto mode. Start/stop jail(s) if required.
 
 EOF
     exit 1
@@ -371,7 +371,7 @@ for jail in ${JAILS}; do
                     if [ -z "${arg_value}" ]; then
                         error_exit "[ERROR]: No value provided for mandatory arg: ${arg_name}"
                     else
-                        ARG_REPLACEMENTS="${ARG_REPLACEMENTS} -e 's/\${${arg_name}}/${arg_value}/g'"
+                        ARG_REPLACEMENTS=" -e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
                     fi
                     continue
                     ;;
@@ -380,9 +380,9 @@ for jail in ${JAILS}; do
                     arg_value=$(get_arg_value "${args}" "$@")
                     if [ -z "${arg_value}" ]; then
                         warn 1 "[WARNING]: No value provided for arg: ${arg_name}"
-                         SKIP_ARGS="$(printf "%s %s" "${SKIP_ARGS}" "${arg_name}" | sed 's/^[[:blank:]]//')"
+                        SKIP_ARGS="$(printf "%s %s" "${SKIP_ARGS}" "${arg_name}" | sed 's/^[[:blank:]]//')"
                     else
-                        ARG_REPLACEMENTS="${ARG_REPLACEMENTS} -e 's/\${${arg_name}}/${arg_value}/g'"
+                        ARG_REPLACEMENTS=" -e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
                     fi
                     continue
                     ;;
