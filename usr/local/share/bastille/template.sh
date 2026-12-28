@@ -331,7 +331,10 @@ for jail in ${JAILS}; do
 
     # Build a list of sed commands like this: -e 's/${username}/root/g' -e 's/${domain}/example.com/g'
     # Values provided by default (without being defined by the user) are listed here. -- cwells
-    ARG_REPLACEMENTS="-e 's/\${JAIL_IP}/${jail_ip4}/g' -e 's/\${JAIL_IP6}/${jail_ip6}/g' -e 's/\${JAIL_NAME}/${jail}/g'"
+	# Export ARG_REPLACEMENTS so it is inherited by INCLUDE
+	if [ -z "${ARG_REPLACEMENTS}" ]; then
+        export ARG_REPLACEMENTS="-e 's/\${JAIL_IP}/${jail_ip4}/g' -e 's/\${JAIL_IP6}/${jail_ip6}/g' -e 's/\${JAIL_NAME}/${jail}/g'"
+    fi
 
     ### Bastillefile ###
     if [ -s "${bastille_template}/Bastillefile" ]; then
