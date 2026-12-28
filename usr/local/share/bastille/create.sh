@@ -134,12 +134,8 @@ validate_release() {
 
 define_ips() {
 
-    IP6_MODE="disable"
-    IP4_DEFINITION=""
-    IP6_DEFINITION=""
     IP4_ADDR=""
     IP6_ADDR=""
-    bastille_jail_conf_interface="${INTERFACE}"
 
     for ip in ${IP}; do
         validate_ip "${ip}" "${VNET_JAIL}"
@@ -165,6 +161,14 @@ define_ips() {
             error_exit "[ERROR]: Unsupported IP option for standard jail: ${IP6_ADDR}"
         fi
     fi
+}
+
+define_ips_definition() {
+
+    IP6_MODE="disable"
+    IP4_DEFINITION=""
+    IP6_DEFINITION=""
+    local interface="${INTERFACE}"
 
     # Determine IP/Interface mode
     if [ "${IP4_ADDR}" = "inherit" ]; then
@@ -191,10 +195,10 @@ define_ips() {
         fi
     elif [ "${VNET_JAIL}" -eq 0 ]; then
         if [ -n "${IP4_ADDR}" ]; then
-            IP4_DEFINITION="ip4.addr = ${bastille_jail_conf_interface}|${IP4_ADDR};"
+            IP4_DEFINITION="ip4.addr = ${interface}|${IP4_ADDR};"
         fi
         if [ -n "${IP6_ADDR}" ]; then
-            IP6_DEFINITION="ip6.addr = ${bastille_jail_conf_interface}|${IP6_ADDR};"
+            IP6_DEFINITION="ip6.addr = ${interface}|${IP6_ADDR};"
             IP6_MODE="new"
         fi
     fi
@@ -1340,6 +1344,11 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
         esac
     fi
 
+    # Validate IP address
+    if [ -n "${IP}" ]; then
+        define_ips
+    fi
+
     # Validate interface
     if [ -n "${INTERFACE}" ]; then
         validate_netif
@@ -1362,12 +1371,8 @@ if [ "${EMPTY_JAIL}" -eq 0 ]; then
             fi
         fi
     fi
-
-    # Validate IP address
-    if [ -n "${IP}" ]; then
-        define_ips
-    fi
-
+    # Set IP definition (needs to be done after setting IP and IF)
+    define_ips_definition
 else
     info 1 "\nCreating empty jail: ${NAME}"
 fi
