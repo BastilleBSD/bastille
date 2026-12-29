@@ -309,18 +309,18 @@ for jail in ${JAILS}; do
     if [ "${jail_ip4}" = "not set" ] || [ "${jail_ip4}" = "disable" ]; then
         jail_ip4='' # In case it was -. -- cwells
     elif echo "${jail_ip4}" | grep -q "|"; then
-        jail_ip4="$(echo ${jail_ip4} | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
+        jail_ip4="$(echo "${jail_ip4}" | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
     else
-        jail_ip4="$(echo ${jail_ip4} | sed -E 's#/[0-9]+$##g')"
+        jail_ip4="$(echo "${jail_ip4}" | sed -E 's#/[0-9]+$##g')"
     fi
 
     ## remove value if ip6 was not set or disabled, otherwise get value
     if [ "${jail_ip6}" = "not set" ] || [ "${jail_ip6}" = "disable" ]; then
         jail_ip6='' # In case it was -. -- cwells
     elif echo "${jail_ip6}" | grep -q "|"; then
-        jail_ip6="$(echo ${jail_ip6} | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
+        jail_ip6="$(echo "${jail_ip6}" | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
     else
-        jail_ip6="$(echo ${jail_ip6} | sed -E 's#/[0-9]+$##g')"
+        jail_ip6="$(echo "${jail_ip6}" | sed -E 's#/[0-9]+$##g')"
     fi
 
     # print error when both ip4 and ip6 are not set

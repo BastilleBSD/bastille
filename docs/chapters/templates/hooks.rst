@@ -50,7 +50,7 @@ Bastille will show a warning, but continue on with the rest of the template.
 
   ishmael ~ # bastille template azkaban sample/template --arg ARG=VALUE --arg ARG1=VALUE
 
-The ``ARG`` hook has a wide range of functionality, including ``ARG`` inheritance, and
+The ``ARG`` hook has a wide range of functionality, including ``ARG`` inheritance by
 passing KEY=VALUE pairs to any templates called with the ``INCLUDE`` hook.
 
 In this example, the first template is called ``sample/template1`` which will call a second
