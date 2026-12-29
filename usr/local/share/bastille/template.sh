@@ -368,7 +368,7 @@ for jail in ${JAILS}; do
                 arg+)
                     arg_name=$(get_arg_name "${args}")
                     arg_value=$(get_arg_value "${args}" "$@")
-                    if echo "${ARG_REPLACEMENTS}" | grep -oq " -e \'s\/\${${arg_name}}\/"; then
+                    if echo "${ARG_REPLACEMENTS}" | grep -q "-e 's/\${${arg_name}}/"; then
                         continue
                     fi
                     if [ -z "${arg_value}" ]; then
@@ -381,7 +381,7 @@ for jail in ${JAILS}; do
                 arg)
                     arg_name=$(get_arg_name "${args}")
                     arg_value=$(get_arg_value "${args}" "$@")
-                    if echo "${ARG_REPLACEMENTS}" | grep -oq " -e \'s\/\${${arg_name}}\/"; then
+                    if echo "${ARG_REPLACEMENTS}" | grep -oq "-e 's/\${${arg_name}}/"; then
                         continue
                     fi
                     if [ -z "${arg_value}" ]; then
