@@ -368,21 +368,27 @@ for jail in ${JAILS}; do
                 arg+)
                     arg_name=$(get_arg_name "${args}")
                     arg_value=$(get_arg_value "${args}" "$@")
+                    if echo "${ARG_REPLACEMENTS}" | grep -q "-e 's/\${${arg_name}}/"; then
+                        continue
+                    fi
                     if [ -z "${arg_value}" ]; then
                         error_exit "[ERROR]: No value provided for mandatory arg: ${arg_name}"
                     else
-                        ARG_REPLACEMENTS=" -e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
+                        ARG_REPLACEMENTS="-e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
                     fi
                     continue
                     ;;
                 arg)
                     arg_name=$(get_arg_name "${args}")
                     arg_value=$(get_arg_value "${args}" "$@")
+                    if echo "${ARG_REPLACEMENTS}" | grep -oq "-e 's/\${${arg_name}}/"; then
+                        continue
+                    fi
                     if [ -z "${arg_value}" ]; then
                         warn 1 "[WARNING]: No value provided for arg: ${arg_name}"
                         SKIP_ARGS="$(printf "%s %s" "${SKIP_ARGS}" "${arg_name}" | sed 's/^[[:blank:]]//')"
                     else
-                        ARG_REPLACEMENTS=" -e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
+                        ARG_REPLACEMENTS="-e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
                     fi
                     continue
                     ;;
@@ -434,7 +440,7 @@ for jail in ${JAILS}; do
                     [ "${SKIP}" -eq 1 ] && continue
                     cmd='tags'
                     # shellcheck disable=SC2090
-                    args="add $(echo ${args} | tr ' ' ,)"
+                    args="add $(echo ${args} | tr ' ' ',')"
                     ;;
                 render)
                     [ "${SKIP}" -eq 1 ] && continue
@@ -460,6 +466,5 @@ for jail in ${JAILS}; do
         set +f
         unset IFS
     fi
-
     info 1 "\nTemplate applied: ${TEMPLATE}"
 done
