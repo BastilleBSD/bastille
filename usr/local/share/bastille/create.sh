@@ -511,8 +511,8 @@ create_jail() {
         oci_volumes="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/volumes")"
         oci_labels="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/labels")"
         oci_os="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/os")"
-        oci_puid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PUID 2>/dev/null)"
-        oci_pgid="$(sysrc -f "${bastille_imagesdir}/${IMAGE_DIR}/env" -n PGID 2>/dev/null)"
+        oci_puid="$(grep '^PUID=' "${bastille_imagesdir}/${IMAGE_DIR}/env" | cut -d= -f2- 2>/dev/null)"
+        oci_pgid="$(grep '^PGID=' "${bastille_imagesdir}/${IMAGE_DIR}/env" | cut -d= -f2- 2>/dev/null)"
  
         if [ "${oci_os}" != "freebsd" ] && [ "${VNET_JAIL}" -eq 1 ]; then
             error_exit "[ERROR]: Using VNET with Linux images is not supported."
@@ -529,9 +529,11 @@ create_jail() {
         fi
         : > "${oci_env_file}"
         if [ -n "${oci_env}" ]; then
-            echo "${oci_env}" | while IFS='=' read -r oci_env_name oci_env_value; do
+            printf '%s\n' "${oci_env}" | while IFS='=' read -r oci_env_name oci_env_value; do
                 [ -n "${oci_env_name}" ] || continue
-                echo "${oci_env_name}=\"${oci_env_value}\"" >> "${oci_env_file}"
+                printf '%s\n' "${oci_env_name}" | grep -qE '^[A-Za-z_][A-Za-z0-9_]*$' || continue
+                oci_env_value="$(printf '%s' "${oci_env_value}" | sed "s/'/'\\\\''/g")"
+                printf "%s='%s'\n" "${oci_env_name}" "${oci_env_value}" >> "${oci_env_file}"
             done
         fi
 
