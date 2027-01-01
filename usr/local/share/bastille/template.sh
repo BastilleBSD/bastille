@@ -40,7 +40,7 @@ usage() {
 
     Options:
 
-    -a | --auto      Auto mode. Start/stop jail(s) if required.
+    -a | --auto     Auto mode. Start/stop jail(s) if required.
 
 EOF
     exit 1
@@ -309,18 +309,18 @@ for jail in ${JAILS}; do
     if [ "${jail_ip4}" = "not set" ] || [ "${jail_ip4}" = "disable" ]; then
         jail_ip4='' # In case it was -. -- cwells
     elif echo "${jail_ip4}" | grep -q "|"; then
-        jail_ip4="$(echo ${jail_ip4} | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
+        jail_ip4="$(echo "${jail_ip4}" | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
     else
-        jail_ip4="$(echo ${jail_ip4} | sed -E 's#/[0-9]+$##g')"
+        jail_ip4="$(echo "${jail_ip4}" | sed -E 's#/[0-9]+$##g')"
     fi
 
     ## remove value if ip6 was not set or disabled, otherwise get value
     if [ "${jail_ip6}" = "not set" ] || [ "${jail_ip6}" = "disable" ]; then
         jail_ip6='' # In case it was -. -- cwells
     elif echo "${jail_ip6}" | grep -q "|"; then
-        jail_ip6="$(echo ${jail_ip6} | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
+        jail_ip6="$(echo "${jail_ip6}" | awk -F"|" '{print $2}' | sed -E 's#/[0-9]+$##g')"
     else
-        jail_ip6="$(echo ${jail_ip6} | sed -E 's#/[0-9]+$##g')"
+        jail_ip6="$(echo "${jail_ip6}" | sed -E 's#/[0-9]+$##g')"
     fi
 
     # print error when both ip4 and ip6 are not set
@@ -331,7 +331,10 @@ for jail in ${JAILS}; do
 
     # Build a list of sed commands like this: -e 's/${username}/root/g' -e 's/${domain}/example.com/g'
     # Values provided by default (without being defined by the user) are listed here. -- cwells
-    ARG_REPLACEMENTS="-e 's/\${JAIL_IP}/${jail_ip4}/g' -e 's/\${JAIL_IP6}/${jail_ip6}/g' -e 's/\${JAIL_NAME}/${jail}/g'"
+	# Export ARG_REPLACEMENTS so it is inherited by INCLUDE
+	if [ -z "${ARG_REPLACEMENTS}" ]; then
+        export ARG_REPLACEMENTS="-e 's/\${JAIL_IP}/${jail_ip4}/g' -e 's/\${JAIL_IP6}/${jail_ip6}/g' -e 's/\${JAIL_NAME}/${jail}/g'"
+    fi
 
     ### Bastillefile ###
     if [ -s "${bastille_template}/Bastillefile" ]; then
@@ -365,21 +368,27 @@ for jail in ${JAILS}; do
                 arg+)
                     arg_name=$(get_arg_name "${args}")
                     arg_value=$(get_arg_value "${args}" "$@")
+                    if echo "${ARG_REPLACEMENTS}" | grep -q "-e 's/\${${arg_name}}/"; then
+                        continue
+                    fi
                     if [ -z "${arg_value}" ]; then
                         error_exit "[ERROR]: No value provided for mandatory arg: ${arg_name}"
                     else
-                        ARG_REPLACEMENTS="${ARG_REPLACEMENTS} -e 's/\${${arg_name}}/${arg_value}/g'"
+                        ARG_REPLACEMENTS="-e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
                     fi
                     continue
                     ;;
                 arg)
                     arg_name=$(get_arg_name "${args}")
                     arg_value=$(get_arg_value "${args}" "$@")
+                    if echo "${ARG_REPLACEMENTS}" | grep -oq "-e 's/\${${arg_name}}/"; then
+                        continue
+                    fi
                     if [ -z "${arg_value}" ]; then
                         warn 1 "[WARNING]: No value provided for arg: ${arg_name}"
-                         SKIP_ARGS="$(printf "%s %s" "${SKIP_ARGS}" "${arg_name}" | sed 's/^[[:blank:]]//')"
+                        SKIP_ARGS="$(printf "%s %s" "${SKIP_ARGS}" "${arg_name}" | sed 's/^[[:blank:]]//')"
                     else
-                        ARG_REPLACEMENTS="${ARG_REPLACEMENTS} -e 's/\${${arg_name}}/${arg_value}/g'"
+                        ARG_REPLACEMENTS="-e 's/\${${arg_name}}/${arg_value}/g' ${ARG_REPLACEMENTS}"
                     fi
                     continue
                     ;;
@@ -431,7 +440,7 @@ for jail in ${JAILS}; do
                     [ "${SKIP}" -eq 1 ] && continue
                     cmd='tags'
                     # shellcheck disable=SC2090
-                    args="add $(echo ${args} | tr ' ' ,)"
+                    args="add $(echo ${args} | tr ' ' ',')"
                     ;;
                 render)
                     [ "${SKIP}" -eq 1 ] && continue
@@ -457,6 +466,5 @@ for jail in ${JAILS}; do
         set +f
         unset IFS
     fi
-
     info 1 "\nTemplate applied: ${TEMPLATE}"
 done
