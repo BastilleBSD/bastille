@@ -511,8 +511,8 @@ create_jail() {
         oci_volumes="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/volumes")"
         oci_labels="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/labels")"
         oci_os="$(cat "${bastille_imagesdir}/${IMAGE_DIR}/os")"
-        oci_puid="$(grep '^PUID=' "${bastille_imagesdir}/${IMAGE_DIR}/env" | cut -d= -f2-)"
-        oci_pgid="$(grep '^PGID=' "${bastille_imagesdir}/${IMAGE_DIR}/env" | cut -d= -f2-)"
+        oci_puid="$(grep '^PUID=' "${bastille_imagesdir}/${IMAGE_DIR}/env" | cut -d= -f2- 2>/dev/null)"
+        oci_pgid="$(grep '^PGID=' "${bastille_imagesdir}/${IMAGE_DIR}/env" | cut -d= -f2- 2>/dev/null)"
  
         if [ "${oci_os}" != "freebsd" ] && [ "${VNET_JAIL}" -eq 1 ]; then
             error_exit "[ERROR]: Using VNET with Linux images is not supported."
